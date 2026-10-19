@@ -1,0 +1,36 @@
+{
+  "name": "content-validation",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20.6"
+  },
+  "scripts": {
+    "weekly": "tsx src/run.ts",
+    "dry-run": "tsx src/run.ts --dry-run",
+    "result": "tsx src/results.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.135.0",
+    "@mozilla/readability": "^0.6.0",
+    "better-sqlite3": "^13.0.3",
+    "dotenv": "^18.0.8",
+    "fast-xml-parser": "^5.11.2",
+    "linkedom": "^0.18.13",
+    "marked": "^18.1.1",
+    "nodemailer": "^10.1.7",
+    "robots-parser": "^3.0.1",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.5",
+    "@types/nodemailer": "^8.0.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

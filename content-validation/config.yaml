@@ -1,0 +1,56 @@
+# All values below are examples. Change anything; nothing is hardcoded elsewhere.
+niche: "Webflow and frontend development for small businesses"
+positioning: "Web designer/developer in Lagos, ~5 years, Webflow builds, CMS migrations, frontend work"
+audience: "Small business owners and junior/mid web designers"
+goal: "leads"            # leads | reach | traffic, affects which metrics matter
+
+lookback_days: 7
+min_demand_score: 3
+competitors_per_idea: 6
+max_ideas_per_run: 15     # cost control: max ideas taken through steps 4-5 per run
+max_signals_for_clustering: 120
+competitor_refresh_days: 30   # re-scan an idea's competitors only after this many days
+
+sources:
+  reddit:
+    enabled: true
+    subreddits: ["webflow", "webdev", "web_design", "smallbusiness"]
+  hackernews:
+    enabled: false
+    keywords: ["webflow", "cms migration"]
+  rss:
+    enabled: true
+    feeds:
+      # a plain URL, or { url, filter: false } to keep every entry instead of only question/problem-like ones
+      - https://www.reddit.com/r/webflow/.rss
+      # - https://example-competitor.com/feed
+  autocomplete:
+    enabled: true
+    seed_terms: ["webflow", "webflow cms", "website for small business"]
+  youtube:
+    enabled: false
+    seed_terms: []
+
+search:
+  provider: "brave"        # brave | serper | tavily  (key in SEARCH_API_KEY)
+  # exclude_domains: [...]  # optional override; forums/social are skipped by default
+
+llm:
+  max_page_chars: 4000       # per competitor page sent to the model
+  input_price_per_mtok: 0    # USD per million tokens, for the cost estimate in the digest
+  output_price_per_mtok: 0
+
+digest:
+  email_to: "me@example.com"
+  email_from: "Content Radar <onboarding@resend.dev>"
+  provider: "resend"       # resend | smtp
+
+sheets:
+  enabled: false
+  spreadsheet_id: ""
+  tab: "Tracker"
+
+storage:
+  db: "data/tracker.db"
+  csv: "tracker.csv"
+  reports_dir: "reports"
