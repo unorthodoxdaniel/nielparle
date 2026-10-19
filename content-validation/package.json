@@ -10,6 +10,7 @@
     "weekly": "tsx src/run.ts",
     "dry-run": "tsx src/run.ts --dry-run",
     "result": "tsx src/results.ts",
+    "dashboard": "tsx src/dashboard.ts",
     "demo": "tsx demo/demo.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts"

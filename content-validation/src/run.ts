@@ -2,6 +2,7 @@ import "dotenv/config";
 import { parseArgs } from "node:util";
 import { loadConfig, resolvePath, type Config } from "./config";
 import { buildDigest, sendDigest, writeReport } from "./digest";
+import { writeDashboard } from "./dashboard";
 import { exportCsv, syncSheets } from "./export";
 import { estimateCostUsd, getUsage, resetUsage } from "./llm";
 import { generateAngle } from "./pipeline/angle";
@@ -96,6 +97,7 @@ export async function runWeekly(config: Config, store: Store, opts: RunOptions =
     }
   };
   await attempt("CSV export", () => exportCsv(store, config));
+  await attempt("Dashboard", () => writeDashboard(store, config));
   if (config.sheets.enabled) await attempt("Sheets sync", () => syncSheets(store, config));
   // email last so its own failure can still be recorded in the saved report
   const path = writeReport(config, markdown);

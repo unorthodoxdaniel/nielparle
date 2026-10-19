@@ -69,6 +69,7 @@ export const ConfigSchema = z.object({
   storage: z.object({
     db: z.string().default("data/tracker.db"),
     csv: z.string().default("tracker.csv"),
+    dashboard: z.string().default("dashboard.html"),
     reports_dir: z.string().default("reports"),
   }).prefault({}),
 });

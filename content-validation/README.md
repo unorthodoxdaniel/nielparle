@@ -66,6 +66,12 @@ Values in the shipped file are examples. Source specifics:
 A failing source is logged, returns nothing, and is listed under **Sources that failed** in the digest. Partial failures
 (one subreddit or feed out of several) are listed as `source (partial)`. Feeds are fetched as feeds; robots.txt is enforced for competitor page fetches.
 
+## Dashboard
+
+`dashboard.html` is regenerated after every run (or `npm run dashboard`): one self-contained file, no server. Open it in a browser to
+sort and filter ideas, expand one to see the angle, evidence, competitor gaps and your results. It is read-only; statuses and results
+are still changed with `npm run result`. `npm run demo` builds one from live signals with a stubbed model.
+
 ## Adding a source
 
 1. Create `src/sources/mysource.ts` exporting a `Source`:

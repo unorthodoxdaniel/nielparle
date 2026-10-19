@@ -71,4 +71,5 @@ const store = Store.open(resolvePath(config, config.storage.db));
 await runWeekly(config, store, {});
 console.log("\n──────── tracker.csv (first lines) ────────");
 console.log(readFileSync(resolvePath(config, config.storage.csv), "utf8").split("\n").slice(0, 4).join("\n").slice(0, 900));
+console.log("\nDashboard: " + resolvePath(config, config.storage.dashboard));
 store.close();
