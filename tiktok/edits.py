@@ -138,12 +138,23 @@ def speech_end(caps, timer_end):
 
 
 def caption_positions(e, captions, top):
-    """Pin each French caption by its bottom edge, so a 3-row line grows up, away from the English."""
+    """Pin each French caption by its bottom edge, so a 3-row line grows up, away from the English.
+    After a split, Edits sometimes still lists a caption it has dropped: those are left out, and the
+    captions that are really there are returned."""
+    kept = []
     for c in captions:
         y = top - LOOK["fr_bottom_above_laptop"] - rows(c["text"]) * LOOK["caption_row"] / 2
-        e.call("setTextFont", id=c["id"], family=LOOK["caption_font"])
+        try:
+            e.call("setTextFont", id=c["id"], family=LOOK["caption_font"])
+        except EditsError as err:
+            if "element not found" not in str(err):
+                raise
+            print(f"    Edits dropped «{c['text']}»: left out")
+            continue
+        kept.append(c)
         e.call("setTextStyle", id=c["id"], size=LOOK["caption_size"], color="#FFFFFF")
         e.call("setTextPosition", id=c["id"], x=SAFE_X, y=round(y, 4))
+    return kept
 
 
 def split_long(e, caps):
@@ -219,7 +230,7 @@ def build(e, take, day, number):
     # captions sit just above the laptop, but never below the safe area (when the laptop is low in
     # the shot): the English line, the lowest, stays above SAFE bottom
     top = min(laptop_top(clip, take["timer_start"]), SAFE["bottom"] - 0.012 + LOOK["en_above_laptop"])
-    caption_positions(e, caps, top)
+    caps = caption_positions(e, caps, top)
 
     ids = {}
     for key in ("title", "title_en", "format"):
