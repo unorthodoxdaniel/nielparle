@@ -282,7 +282,11 @@ def cmd_edits(args):
     count = int(args[0]) if args and args[0].isdigit() else 1
     day = t.require_day(args)
     per_day = int(args[args.index("--per-day") + 1]) if "--per-day" in args else 2
-    picks = [x for x in t.available_takes() if not x["reason"]][:count]
+    picks = [x for x in t.available_takes() if not x["reason"]]
+    if "--clip" in args:  # a particular take instead of the oldest ("use the Imaginez one today")
+        want = args[args.index("--clip") + 1]
+        picks = [x for x in picks if x["clip"] == want or x["clip"] == f"{want}.MOV"]
+    picks = picks[:count]
     if not picks:
         sys.exit("No unused takes left. Record more, or check `npm run tiktok -- backlog`.")
     e = Edits()

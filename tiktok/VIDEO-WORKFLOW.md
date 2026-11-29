@@ -67,7 +67,7 @@ Claude confirms the Jour number with you first (see above).
    chatter at the end you crop yourself), the Jour title in Advercase with the English line under it and, on a Jour's
    second video, "N°2" in pale yellow (none on N°1, in case only one goes out), "exercices de
    spontanéité", and French captions from Edits' own auto-captions (free, and exactly what you
-   said), small and just above the laptop. `--per-day 1` for one a day.
+   said), small and just above the laptop. `--per-day 1` for one a day; `--clip IMG_1234` builds that take instead of the oldest.
 2. Claude reads the captions in `ready/jour-<N>/<folder>/edit.json`, writes the English under each
    line (what you meant, short, natural English, in pale yellow so it reads apart from the white
    French) and fixes only words Edits misheard.
