@@ -31,9 +31,9 @@ MOVIES = Path.home() / "Movies" / "nielparle"
 
 # The post text (caption.txt), written the way he writes his own posts
 POST = {
-    # a Jour's second video says so after the number ("Jour 95 (N°2) de publications…"), like the video
+    # a Jour's second video says so after the number, the way he writes it: "Jour 100 · N°2 · de publications…"
     "line": "Jour {day}{number} de publications jusqu'à ce que je parle couramment français. 🇫🇷",
-    "number": " (N°{n})",
+    "number": " · N°{n} ·",
     "format": "Exercices de spontanéité",
     # always these, then the 2 topic hashtags Claude puts in edit.json "hashtags" (5 in all)
     "base_tags": ["#apprendrelefrançais", "#français", "#francophone"],

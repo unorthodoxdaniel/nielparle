@@ -74,7 +74,7 @@ Claude confirms the Jour number with you first (see above).
 3. `npm run tiktok -- english <folder>` puts the English lines into the project and writes
    `caption.txt` next to it, ready to paste:
    `Jour N de publications jusqu'à ce que je parle couramment français. 🇫🇷 <prompt>` (a Jour's
-   second video reads `Jour N (N°2) de publications…`), then
+   second video reads `Jour N · N°2 · de publications…`), then
    `Exercices de spontanéité`, then 5 hashtags (`#apprendrelefrançais #français #francophone` plus
    two about the prompt's topic, from `hashtags` in `edit.json`). `npm run tiktok -- caption
    <folder>` rewrites just the caption. The fixed parts are `POST` in [`edits.py`](edits.py).
