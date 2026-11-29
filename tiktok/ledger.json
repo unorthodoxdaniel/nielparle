@@ -213,6 +213,97 @@
       "posted": "2026-11-19",
       "day": 94,
       "folder": "jour-94/1-une-serie-que-vous-adorez-revient-pour-u"
+    },
+    {
+      "prompt": "Comment une amitié peut-elle durer quand les quotidiens de deux personnes deviennent très différents ?",
+      "source": "IMG_2907.MOV",
+      "posted": "2026-11-22",
+      "day": 95,
+      "folder": "jour-95/1-comment-une-amitie-peut-elle-durer-quand"
+    },
+    {
+      "prompt": "Un ami et vous aimez la même activité, mais vos niveaux sont très différents. Comment faire pour que la pratiquer ensemble plaise aux deux ?",
+      "source": "IMG_2908.MOV",
+      "posted": "2026-11-22",
+      "day": 95,
+      "folder": "jour-95/2-un-ami-et-vous-aimez-la-meme-activite-ma"
+    },
+    {
+      "prompt": "Les espaces publics devraient-ils encourager les échanges ou préserver davantage l'intimité ?",
+      "source": "IMG_2910.MOV",
+      "posted": "2026-11-22",
+      "day": 96,
+      "folder": "jour-96/1-les-espaces-publics-devraient-ils-encour"
+    },
+    {
+      "prompt": "Un événement gratuit très populaire devrait-il imposer des réservations si beaucoup de personnes réservent sans venir ?",
+      "source": "IMG_2911.MOV",
+      "posted": "2026-11-22",
+      "day": 96,
+      "folder": "jour-96/2-un-evenement-gratuit-tres-populaire-devr"
+    },
+    {
+      "prompt": "Inventez une meilleure question que « Où vous voyez-vous dans cinq ans ? ».",
+      "source": "IMG_2912.MOV",
+      "posted": "2026-11-22",
+      "day": 97,
+      "folder": "jour-97/1-inventez-une-meilleure-question-que-ou-v"
+    },
+    {
+      "prompt": "Accepteriez-vous une rémunération moindre pour mieux maîtriser vos horaires ? Expliquez vos limites.",
+      "source": "IMG_2913.MOV",
+      "posted": "2026-11-22",
+      "day": 97,
+      "folder": "jour-97/2-accepteriez-vous-une-remuneration-moindr"
+    },
+    {
+      "prompt": "Que peut-on apprendre d'un travail que l'on n'a pas aimé ?",
+      "source": "IMG_2914.MOV",
+      "posted": "2026-11-22",
+      "day": 98,
+      "folder": "jour-98/1-que-peut-on-apprendre-d-un-travail-que-l"
+    },
+    {
+      "prompt": "Comment faciliter la vie dans un espace de travail partagé quand les habitudes diffèrent ?",
+      "source": "IMG_2915.MOV",
+      "posted": "2026-11-22",
+      "day": 98,
+      "folder": "jour-98/2-comment-faciliter-la-vie-dans-un-espace"
+    },
+    {
+      "prompt": "Un ami vous offre les vacances, puis attend que vous suiviez son programme chaque jour. Pouvez-vous dire non ?",
+      "source": "IMG_2916.MOV",
+      "posted": "2026-11-22",
+      "day": 99,
+      "folder": "jour-99/1-un-ami-vous-offre-les-vacances-puis-atte"
+    },
+    {
+      "prompt": "Votre destination de rêve devient virale. Cela vous donne-t-il plus ou moins envie d'y aller ?",
+      "source": "IMG_2917.MOV",
+      "posted": "2026-11-22",
+      "day": 99,
+      "folder": "jour-99/2-votre-destination-de-reve-devient-virale"
+    },
+    {
+      "prompt": "En vacances en groupe, passer une journée entière en solo : impoli ou nécessaire ?",
+      "source": "IMG_2918.MOV",
+      "posted": "2026-11-22",
+      "day": 100,
+      "folder": "jour-100/1-en-vacances-en-groupe-passer-une-journee"
+    },
+    {
+      "prompt": "Vous avez un après-midi libre dans une ville inconnue. Comment l'occupez-vous ?",
+      "source": "IMG_2919.MOV",
+      "posted": "2026-11-22",
+      "day": 100,
+      "folder": "jour-100/2-vous-avez-un-apres-midi-libre-dans-une-v"
+    },
+    {
+      "prompt": "Un lieu peut-il vous décevoir tout en méritant le voyage ?",
+      "source": "IMG_2920.MOV",
+      "posted": "2026-11-22",
+      "day": 101,
+      "folder": "jour-101/1-un-lieu-peut-il-vous-decevoir-tout-en-me"
     }
   ],
   "skipped": [
@@ -222,5 +313,5 @@
       "prompt": "Un restaurant retire votre plat préféré parce que presque personne ne le commande. Défendez son maintien ou expliquez. pourquoi vous accepteriez cette décision."
     }
   ],
-  "last_day": 94
+  "last_day": 101
 }

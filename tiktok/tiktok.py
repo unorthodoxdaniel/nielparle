@@ -155,7 +155,9 @@ def overlap(a: str, b: str) -> float:
     if key not in _SIM:
         short, long_ = sorted((a, b), key=len)
         blocks = difflib.SequenceMatcher(None, short, long_, autojunk=False).get_matching_blocks()
-        _SIM[key] = sum(m.size for m in blocks) / len(short)
+        # runs of 3+ letters only: scattered single letters made two different "Qu'est-ce qui…"
+        # prompts look like the same one
+        _SIM[key] = sum(m.size for m in blocks if m.size >= 3) / len(short)
     return _SIM[key]
 
 
@@ -216,7 +218,8 @@ _REFRESHED = []
 # app chrome around the prompt: buttons and menus (prefix match), theme names (whole line only)
 UI = re.compile(r"^(parlons|parions|macbook pro|fr|en|\d+ ?en|son activ|commencer|relancer|ne pl|espace|terminer|"
                 r"confidentialit|proposer|nielparle|hielparle|se preparer|a propos|tu as pris le temps|"
-                r"continue comme ca|un autre sujet|\W*$)|^(technologie|voyage|travail|culture|societe|souvenirs|"
+                r"continue comme ca|un autre sujet|lancer la roul|temps de parole|francais$|\W*\d? ?mi[nr]\W*$|"
+                r".{0,14}\bse d\w{0,2}co\w*\W*(\w{0,3}\W*son a\w*\W*)?$|\W*\w{0,3}\W* son a\w{0,5}\W*$|\W*$)|^(technologie|voyage|travail|culture|societe|souvenirs|"
                 r"relations|vie quotidienne|apprentissage|imagination|aleatoire)$")
 TIMER = re.compile(r"^\d{2}\s?[:.]\s?\d{2}$")
 
