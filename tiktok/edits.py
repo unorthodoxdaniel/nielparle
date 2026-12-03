@@ -31,7 +31,9 @@ MOVIES = Path.home() / "Movies" / "nielparle"
 
 # The post text (caption.txt), written the way he writes his own posts
 POST = {
-    "line": "Jour {day} de publications jusqu'à ce que je parle couramment français. 🇫🇷",
+    # a Jour's second video says so after the number, the way he writes it: "Jour 100 · N°2 · de publications…"
+    "line": "Jour {day}{number} de publications jusqu'à ce que je parle couramment français. 🇫🇷",
+    "number": " · N°{n} ·",
     "format": "Exercices de spontanéité",
     # always these, then the 2 topic hashtags Claude puts in edit.json "hashtags" (5 in all)
     "base_tags": ["#apprendrelefrançais", "#français", "#francophone"],
@@ -72,8 +74,8 @@ LOOK = {
     "caption_max_chars": 38,
     "laptop_top_default": 0.565,
     "tail": 2.0,         # seconds kept after the last word
-    "past_timer": 25.0,  # how far past the timer to look for the end of the answer
-    "done_gap": 4.0,     # after the timer, a silence this long means the answer is over
+    # the answer often runs past the timer: the video runs to his very last word, up to the next
+    # prompt spun in the same clip (or the clip's end). He crops any chatter himself.
     # pictures: top left, over the empty part of the room (he sits on the right), never over the
     # titles. "width" is the picture's width as a share of the frame (Edits' overlay scale).
     "picture_x": 0.25, "picture_width": 0.38,
@@ -126,15 +128,22 @@ def rows(text):
     return n
 
 
-def speech_end(caps, timer_end):
-    """Where the video ends: a few seconds after the last word of the answer. The answer can run past
-    the timer; past it, a long silence means he's done (what follows is chatter, not the answer)."""
-    last = None
-    for c in caps:
-        if last is not None and last > timer_end - 1 and c["startTime"] - last >= LOOK["done_gap"]:
-            break
-        last = c["endTime"]
+def speech_end(caps):
+    """Where the video ends: a couple of seconds after his last word. When in doubt keep talking in:
+    cutting off the end of an answer is worse than a few seconds he crops himself."""
+    last = max((c["endTime"] for c in caps), default=None)
     return None if last is None else last + LOOK["tail"]
+
+
+def next_prompt_at(clip: Path, take):
+    """When the next prompt comes up on the laptop after this take (a new spin, timed or not),
+    or None. Two readings in a row of another prompt, so one misread frame doesn't count."""
+    frames = [f for f in t.read_screen(clip) if f["t"] > take["end"]]
+    other = lambda f: len(t.norm(f["text"])) > 12 and not t.similar(f["text"], take["prompt"])
+    for a, b in zip(frames, frames[1:]):
+        if other(a) and other(b):
+            return a["t"]
+    return None
 
 
 def caption_positions(e, captions, top):
@@ -213,14 +222,15 @@ def build(e, take, day, number):
     # timer, because the answer often carries on past it; the end is set from the captions below.
     later = [x["start"] for x in t.load_json(t.WORK / "takes.json", {}).get(take["clip"], [])
              if x["start"] > take["start"]]
-    hard_end = min([full, take["end"] + LOOK["past_timer"]] + later)
+    spin = next_prompt_at(clip, take)
+    hard_end = min([full] + later + ([spin] if spin else []))
     e.call("trim", id=vid, side="right", deltaSeconds=round(full - hard_end, 3))
     e.call("trim", id=vid, side="left", deltaSeconds=round(take["start"], 3))
     length = hard_end - take["start"]
 
     e.call("generateCaptions", source="video", language="fr", curseWords=True)
     caps = e.call("captions")["captions"]
-    end = speech_end(caps, take["end"] - take["start"])
+    end = speech_end(caps)
     if end is not None and length - end > 0.1:
         e.call("trim", id=vid, side="right", deltaSeconds=round(length - end, 3))
         length = end
@@ -272,7 +282,11 @@ def cmd_edits(args):
     count = int(args[0]) if args and args[0].isdigit() else 1
     day = t.require_day(args)
     per_day = int(args[args.index("--per-day") + 1]) if "--per-day" in args else 2
-    picks = [x for x in t.available_takes() if not x["reason"]][:count]
+    picks = [x for x in t.available_takes() if not x["reason"]]
+    if "--clip" in args:  # a particular take instead of the oldest ("use the Imaginez one today")
+        want = args[args.index("--clip") + 1]
+        picks = [x for x in picks if x["clip"] == want or x["clip"] == f"{want}.MOV"]
+    picks = picks[:count]
     if not picks:
         sys.exit("No unused takes left. Record more, or check `npm run tiktok -- backlog`.")
     e = Edits()
@@ -287,7 +301,9 @@ def cmd_edits(args):
 
 def write_caption(folder, edit):
     tags = POST["base_tags"] + [h for h in edit.get("hashtags", []) if h not in POST["base_tags"]]
-    text = (f"{POST['line'].format(day=edit['day'])} {edit['prompt']}\n\n"
+    n = edit.get("of_day", 1)
+    number = POST["number"].format(n=n) if n > 1 else ""
+    text = (f"{POST['line'].format(day=edit['day'], number=number)} {edit['prompt']}\n\n"
             f"{POST['format']}\n\n{' '.join(tags)}\n")
     (folder / "caption.txt").write_text(text)
     return text

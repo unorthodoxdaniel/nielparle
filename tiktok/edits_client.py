@@ -72,10 +72,14 @@ class Edits:
             data = {"text": text}
         if res.get("isError") or (isinstance(data, dict) and data.get("ok") is False):
             raise EditsError(f"{tool}({args}): {data.get('error', text) if isinstance(data, dict) else text}")
+        # long jobs (generateCaptions) come back at once with a jobId; jobStatus waits up to 20 s a call
+        for _ in range(60):
+            if not (isinstance(data, dict) and data.get("jobId") and data.get("status") == "running"):
+                break
+            data = self.call("jobStatus", id=data["jobId"])
         return data
 
 
 if __name__ == "__main__":
     e = Edits()
     print(json.dumps(e.call("appState").get("screen")))
-    print(json.dumps(e.call("state"), indent=1)[:400])

@@ -62,17 +62,19 @@ Claude confirms the Jour number with you first (see above).
 1. `npm run tiktok -- edits 6 --day 83` makes one Edits project per take, two per Jour from 83 (so 6
    takes = Jour 83, 84, 85), each named for the Jour it goes out: `Jour 83 · N°1 · prompt`,
    `Jour 83 · N°2 · …`. Folders are `ready/jour-83/…`.
-   Each has the clip cut from the roulette spin to 2 s after your last word (past the timer if you
-   kept talking), the Jour title in Advercase with the English line under it and, on a Jour's
+   Each has the clip cut from the roulette spin to 2 s after your very last word, however far past
+   the timer you kept talking (it only stops early at the next prompt spun in the same clip; any
+   chatter at the end you crop yourself), the Jour title in Advercase with the English line under it and, on a Jour's
    second video, "N°2" in pale yellow (none on N°1, in case only one goes out), "exercices de
    spontanéité", and French captions from Edits' own auto-captions (free, and exactly what you
-   said), small and just above the laptop. `--per-day 1` for one a day.
+   said), small and just above the laptop. `--per-day 1` for one a day; `--clip IMG_1234` builds that take instead of the oldest.
 2. Claude reads the captions in `ready/jour-<N>/<folder>/edit.json`, writes the English under each
    line (what you meant, short, natural English, in pale yellow so it reads apart from the white
    French) and fixes only words Edits misheard.
 3. `npm run tiktok -- english <folder>` puts the English lines into the project and writes
    `caption.txt` next to it, ready to paste:
-   `Jour N de publications jusqu'à ce que je parle couramment français. 🇫🇷 <prompt>`, then
+   `Jour N de publications jusqu'à ce que je parle couramment français. 🇫🇷 <prompt>` (a Jour's
+   second video reads `Jour N · N°2 · de publications…`), then
    `Exercices de spontanéité`, then 5 hashtags (`#apprendrelefrançais #français #francophone` plus
    two about the prompt's topic, from `hashtags` in `edit.json`). `npm run tiktok -- caption
    <folder>` rewrites just the caption. The fixed parts are `POST` in [`edits.py`](edits.py).
