@@ -395,6 +395,13 @@
       "posted": "2026-12-05",
       "day": 111,
       "folder": "jour-111/2-quand-est-il-raisonnable-de-contester-un"
+    },
+    {
+      "prompt": "Vous recevez une occasion pour laquelle un ami a travaillé pendant des années. Arrivez-vous à vous en réjouir devant lui ?",
+      "source": "IMG_3070.mov",
+      "posted": "2026-12-09",
+      "day": 112,
+      "folder": "jour-112/1-vous-recevez-une-occasion-pour-laquelle"
     }
   ],
   "skipped": [
@@ -404,5 +411,5 @@
       "prompt": "Un restaurant retire votre plat préféré parce que presque personne ne le commande. Défendez son maintien ou expliquez. pourquoi vous accepteriez cette décision."
     }
   ],
-  "last_day": 111
+  "last_day": 112
 }

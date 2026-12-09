@@ -12,7 +12,7 @@
     "astro": "astro",
     "videos": "node scripts/videos.mjs",
     "tiktok": ".venv/bin/python tiktok/tiktok.py",
-    "tiktok:setup": "python3 -m venv .venv && .venv/bin/pip install faster-whisper==1.2.1"
+    "tiktok:setup": "python3 -m venv .venv && .venv/bin/pip install faster-whisper==1.2.1 pillow==11.3.0"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",
