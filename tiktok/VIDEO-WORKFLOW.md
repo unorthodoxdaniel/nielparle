@@ -95,7 +95,9 @@ picture stays inside `SAFE` in [`edits.py`](edits.py): 14% down from the top, 6%
 left of the frame's middle, clear of the buttons.
 
 **Pictures.** Where it helps the point, a picture of what he's talking about: both consoles for
-"PS5 or Xbox?", a game's poster when he names it. Not every video needs one; never force it. They
+"PS5 or Xbox?", a game's poster when he names it. Since Jour 113 also everyday things he names
+that a picture makes vivid (a dog, a baby, a phone, a diary), left to Claude's judgement: one or two
+where they land, not every noun. Not every video needs one; never force it. They
 go top left, over the room (he sits on the right), from the moment he says it, for about 3.5 s, never
 during the opening titles, with rounded corners. Two named together sit side by side.
 
@@ -178,7 +180,7 @@ layer can't be edited in Edits: change the look and run `edits` again for that t
      word.
    - `hashtags`: two hashtags about the prompt's topic, in French (e.g. `["#cinéma", "#films"]`).
    - `pictures` (optional): for things he names that a picture makes clearer (consoles, games,
-     films), save an image in `<folder>/pictures/` (found anywhere on the web; posters
+     films, and everyday nouns like a dog or a baby when they carry the story; your call), save an image in `<folder>/pictures/` (found anywhere on the web; posters
      and box art, or product shots on a transparent background; a logo with transparent
      text goes on a plain card, dark or light, whichever it reads on) and add
      `{"file": "ps5.png", "at": 14.2}`, `at` being when he first says it (the caption's `start`),
