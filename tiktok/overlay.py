@@ -66,7 +66,12 @@ NO_LAPTOP = {
     "hold": 1.3,          # the landed prompt stays put this long (he reads it out), unless his
     "hold_min": 0.6,      # first caption comes sooner: it leaves before the captions arrive
     "fly": 1.0,
-    # pictures (edit.json "pictures"): cards top left, between the prompt title and the ring
+    # pictures (edit.json "pictures"): cards under the prompt title, never over the timer ring or his
+    # face: left of his face above the ring when a card fits there at >= card_left_min of its size,
+    # otherwise right of his face (above the platforms' like/comment column, which starts around
+    # card_right_bottom), whichever fits bigger. Cards shrink to fit their slot.
+    "card_left_min": 0.9, "card_right_bottom": 0.47, "card_gap": 24,
+    "card_head_gap": 0.07,  # the face box is his face only: leave room for his hair and ears
     "card_w": 280, "card_h": 350, "card_top": 0.30, "card_radius": 22, "card_border": 6,
     "label_size": 36, "card_stack": (72, 30), "card_tilt": 3.0,
     "ring_below_face_centre": 0.06,    # the ring sits a little low, leaving room for the cards
@@ -257,6 +262,7 @@ class Scene:
         self.L, self.prompt, self.reveal = L, french_spacing(prompt), reveal
         self.timer_start, self.timer_end, self.length = timer_start, timer_end, length
         self.lay = layout(face)
+        self.face = face
         self.cx = W / 2 if L.get("centre_x") else (L["safe"]["left"] + L["safe"]["right"]) / 2 * W
         self.spin_start = reveal - L["spin"]
         self.ticks = [self.spin_start + t for t in tick_times(L["spin"])]
@@ -494,18 +500,23 @@ class Scene:
         shown = [p for p in self.pictures if p["at"] - 0.05 <= t <= p["at"] + p["seconds"] + 0.35]
         if not shown:
             return
-        cx0 = max(L["safe"]["left"] * W + L["card_w"] / 2 + 12, self.lay["ring"][0] + 20)
-        cy0 = L["card_top"] * H + L["card_h"] / 2 + L["card_border"]
         shown.sort(key=lambda p: p["at"])
+        pad = 40  # the card image's shadow margin
+        ink_w = max(self.card(p).width for p in shown) - 2 * pad + L["card_stack"][0] * (len(shown) - 1)
+        ink_h = max(self.card(p).height for p in shown) - 2 * pad + L["card_stack"][1] * (len(shown) - 1)
+        (cx0, cy0), fit = self.picture_slot(ink_w, ink_h)
+        # the stack's centre is the slot's centre
+        cx0 -= L["card_stack"][0] * (len(shown) - 1) * fit / 2
+        cy0 -= L["card_stack"][1] * (len(shown) - 1) * fit / 2
         for i, p in enumerate(shown):
             card = self.card(p)
             a_in = (t - p["at"]) / 0.4
             a_out = (t - (p["at"] + p["seconds"])) / 0.3
-            scale = (0.82 + 0.18 * ease_out_back(a_in, 1.6)) * (1 - 0.08 * ease_out_cubic(a_out))
+            scale = (0.82 + 0.18 * ease_out_back(a_in, 1.6)) * (1 - 0.08 * ease_out_cubic(a_out)) * fit
             alpha = ease_out_cubic(a_in) * (1 - ease_out_cubic(a_out))
             if i < len(shown) - 1:  # covered by a newer card
                 alpha *= 1 - 0.35 * ease_out_cubic((t - shown[i + 1]["at"]) / 0.4)
-            dx, dy = L["card_stack"][0] * i, L["card_stack"][1] * i
+            dx, dy = L["card_stack"][0] * i * fit, L["card_stack"][1] * i * fit
             tilt = (-L["card_tilt"] if i % 2 == 0 else L["card_tilt"]) * (0.4 + 0.6 * ease_out_cubic(a_in))
             img = card.rotate(tilt, resample=Image.BICUBIC, expand=True)
             if abs(scale - 1) > 0.003:
@@ -514,10 +525,24 @@ class Scene:
                 img = img.copy()
                 img.putalpha(img.getchannel("A").point(lambda v, a=alpha: int(v * a)))
             slide = (1 - ease_out_cubic(a_in)) * -40
-            # the card's picture (not its label) is centred on (cx, cy)
-            off = 40 + (L["card_h"] + 2 * L["card_border"]) / 2 - card.height / 2
-            f.alpha_composite(img, (int(cx0 + dx + slide - img.width / 2),
-                                    int(cy0 + dy - img.height / 2 - off * scale)))
+            f.alpha_composite(img, (int(cx0 + dx + slide - img.width / 2), int(cy0 + dy - img.height / 2)))
+
+    def picture_slot(self, ink_w, ink_h):
+        """Where a card (ink_w x ink_h px) goes and how much it shrinks: left of his face above the
+        timer ring if it fits there nearly whole, else right of his face if that fits it bigger."""
+        L, (fl, ft, fr, fb) = self.L, self.face
+        g = L["card_gap"]
+        top = max(self.title_cy + self.title[1] / 2, self.format_cy + L["format"][1] / 2) + g
+        rcx, rcy = self.lay["ring"]
+        slots = {
+            "left": (L["safe"]["left"] * W, top, (fl - L["card_head_gap"]) * W, rcy - L["ring_r"] - L["ring_w"] - g),
+            "right": ((fr + L["card_head_gap"]) * W, top, W - 36, L["card_right_bottom"] * H),
+        }
+        fits = {k: min(1.0, (x1 - x0) / ink_w, (y1 - y0) / ink_h) for k, (x0, y0, x1, y1) in slots.items()}
+        side = "left" if fits["left"] >= L["card_left_min"] or fits["left"] >= fits["right"] else "right"
+        x0, y0, x1, y1 = slots[side]
+        fit = max(0.3, fits[side])
+        return ((x0 + x1) / 2, y0 + ink_h * fit / 2), fit
 
     # ----- countdown -----
     def colour(self, left):
