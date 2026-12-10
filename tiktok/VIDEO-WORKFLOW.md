@@ -111,7 +111,8 @@ it matched; check `heard` if not). A spin with no end chime after it is left out
 `edits` builds these differently ([`overlay.py`](overlay.py) draws one transparent HEVC layer that
 Edits plays over the clip, and [`face.swift`](face.swift) finds his face to place things around it):
 
-- **0 → reveal**: the Jour title (and N°2) at the top; in the lower third, on a soft dark band, a reel
+- **0 → reveal**: the Jour title at the top (a Jour's second video reads "Jour 113 (N°2)", the N° in pale yellow
+  beside the number); in the lower third, on a soft dark band, a reel
   of prompts from the same theme that clicks over with the app's 70 ticks, landing on the real prompt
   on the reveal chime.
 - **reveal**: a small pop, a short hold while he reads it out (it leaves before his first caption

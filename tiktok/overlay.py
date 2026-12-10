@@ -40,7 +40,9 @@ NO_LAPTOP = {
     "jour": ("Jour {day}", 124, 0.172),
     "jour_sub": ("de publications jusqu'à ce que je parle couramment français.", 40, 0.236, 900),
     "jour_en": ("Day {day} of posting till I speak French fluently", 36, 0.286),
-    "number": ("N°{number}", 46, 0.322),
+    # a Jour's second video: "(N°2)" in pale yellow on the same line as "Jour N", to its right, half
+    # its size and sharing its baseline (the pair is centred together). N°1 shows none.
+    "number": ("(N°{number})", 62, 0.30),  # text, size, gap before it as a fraction of its size
     # the reel: prompts this size, wrapped to this width, in a Mac-style window card (traffic-light
     # dots, no text shadows needed on it) in the lower third, under his face
     # the prompt is set once for the title slot (title_size, wrapped at title_wrap, at most max_lines
@@ -183,6 +185,21 @@ def text_block(text, font_name, size, colour, width=None, align="center", shadow
     return img, th, pad
 
 
+def beside(a, a_size, b, b_size, font_name, gap):
+    """Two one-line text blocks side by side on a shared baseline (b to the right of a, `gap` px of
+    ink apart), as one block centred on the pair."""
+    (ia, ha, pa), (ib, hb, pb) = a, b
+    base_a = pa + font(font_name, a_size).getmetrics()[0]
+    base_b = pb + font(font_name, b_size).getmetrics()[0]
+    xb = ia.width - pa - pb + int(gap)
+    top = max(base_a, base_b)
+    h = top + max(ia.height - base_a, ib.height - base_b)
+    img = Image.new("RGBA", (xb + ib.width, h), (0, 0, 0, 0))
+    img.alpha_composite(ia, (0, top - base_a))
+    img.alpha_composite(ib, (xb, top - base_b))
+    return img, ha, pa
+
+
 def fit_size(text, font_name, size, width, max_lines, smallest):
     """The largest size up to `size` at which `text` wraps to at most max_lines lines in `width`."""
     while size > smallest and len(wrap(text, font(font_name, size), width)) > max_lines:
@@ -259,15 +276,16 @@ class Scene:
         self.reel = [pool[i % len(pool)] for i in range(70)] + [self.prompt]
         self.blocks = {}
         jour, size, y = L["jour"]
-        self.jour = (text_block(jour.format(day=day), L["title_font"], size, L["white"]), y * H)
+        jour_block = text_block(jour.format(day=day), L["title_font"], size, L["white"])
+        if number > 1:
+            txt, nsize, gap = L["number"]
+            num_block = text_block(txt.format(number=number), L["title_font"], nsize, L["yellow"])
+            jour_block = beside(jour_block, size, num_block, nsize, L["title_font"], nsize * gap)
+        self.jour = (jour_block, y * H)
         sub, size, y, width = L["jour_sub"]
         self.jour_sub = (text_block(sub, L["title_font"], size, L["white"], width=width), y * H)
         en, size, y = L["jour_en"]
         self.jour_en = (text_block(en.format(day=day), L["small_font"], size, L["white"]), y * H)
-        self.number = None
-        if number > 1:
-            txt, size, y = L["number"]
-            self.number = (text_block(txt.format(number=number), L["title_font"], size, L["yellow"]), y * H)
         # the landed title: same line breaks, its top edge at title_top; the flight scales up to it
         self.title_cy = L["title_top"] * H + self.title[1] / 2
         self.title_scale = tsize / self.rsize
@@ -359,7 +377,7 @@ class Scene:
         out = ease_in_out_cubic((t - (fly0 - 0.2)) / 0.45)
         a = 1 - out
         dy = -out * 40
-        for item in (self.jour, self.jour_sub, self.jour_en, self.number):
+        for item in (self.jour, self.jour_sub, self.jour_en):
             if item:
                 place(f, item[0], self.cx, L["jour"][2] * H + (item[1] - L["jour"][2] * H) * settle + dy,
                       scale=settle, alpha=a)

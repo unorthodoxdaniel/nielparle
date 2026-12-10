@@ -402,6 +402,13 @@
       "posted": "2026-12-09",
       "day": 112,
       "folder": "jour-112/1-vous-recevez-une-occasion-pour-laquelle"
+    },
+    {
+      "prompt": "Une bonne action vous apporte un avantage inattendu. Cela change-t-il la façon dont vous racontez votre générosité ?",
+      "source": "IMG_3071.mov",
+      "posted": "2026-12-09",
+      "day": 112,
+      "folder": "jour-112/2-une-bonne-action-vous-apporte-un-avantag"
     }
   ],
   "skipped": [
@@ -409,6 +416,16 @@
       "clip": "IMG_2765.MOV",
       "start": 32.75,
       "prompt": "Un restaurant retire votre plat préféré parce que presque personne ne le commande. Défendez son maintien ou expliquez. pourquoi vous accepteriez cette décision."
+    },
+    {
+      "clip": "IMG_3072.mov",
+      "start": 7.14,
+      "prompt": "Après une réussite, préférez-vous qu'on reconnaisse vos efforts ou les obstacles que vous n'avez pas eu à affronter ?"
+    },
+    {
+      "clip": "IMG_3073.mov",
+      "start": 7.98,
+      "prompt": "Vous héritez d'une maison qui vous permet de travailler moins. Ressentez-vous le besoin de faire quelque chose pour la mériter ?"
     }
   ],
   "last_day": 112
