@@ -507,6 +507,17 @@ def caption_rows_no_laptop(e, captions, cap_top):
     return kept
 
 
+def overlay_key(scene: dict, pictures) -> str:
+    """What an overlay was drawn from: the scene, the pictures (and their files' times) and overlay.py
+    itself. Redrawing makes a new file, and Edits keeps a ~1 GB playback proxy of every file it ever
+    imported, even after the file is gone, so `english` and `renumber` only redraw when this changes."""
+    import hashlib
+    code = (Path(__file__).parent / "overlay.py").read_bytes()
+    pics = [dict(p, mtime=round(Path(p["path"]).stat().st_mtime)) for p in pictures]
+    blob = json.dumps({"scene": scene, "pictures": pics}, sort_keys=True, ensure_ascii=False).encode()
+    return hashlib.sha1(code + blob).hexdigest()
+
+
 def draw_overlay(scene: dict, pictures, movie: Path):
     """Render overlay.py's layer for a no-laptop take, from edit.json "scene" (+ resolved pictures)."""
     import overlay
@@ -529,6 +540,12 @@ def overlay_pictures(e, folder, edit):
         pics.append({"path": str(src), "at": p["at"], "seconds": p.get("seconds", LOOK["picture_time"]),
                      "label": p.get("label", ""), "fit": p.get("fit"),
                      "focus": p.get("focus"), "zoom": p.get("zoom", 1.0)})
+    key = overlay_key(edit["scene"], pics)
+    # folders built before overlay_key: the build drew the overlay without pictures
+    drawn = edit.get("overlay_key") or (overlay_key(edit["scene"], []) if edit.get("overlay_version", 1) == 1 else None)
+    if drawn == key:
+        print("    overlay unchanged, not redrawn")
+        return pics
     # a new file each time (Edits may keep the old one cached under its name)
     old = Path(edit["overlay"])
     edit["overlay_version"] = edit.get("overlay_version", 1) + 1
@@ -540,6 +557,7 @@ def overlay_pictures(e, folder, edit):
     if old != movie and old.exists():
         old.unlink()
     edit["overlay"] = str(movie)
+    edit["overlay_key"] = key
     return pics
 
 
@@ -613,7 +631,7 @@ def build_no_laptop(e, take, day, number):
         "prompt": prompt, "heard": take.get("heard", ""), "prompt_sure": take.get("prompt_sure", True),
         "cues": {"reveal": take["landed"], "timer_start": take["timer_start"], "finished": take["finished"]},
         "face": [round(v, 3) for v in face], "caption_top": round(cap_top, 4),
-        "overlay": str(movie), "overlay_stem": stem, "overlay_id": ov, "scene": scene, "sound": str(wav), "sound_id": sound_id,
+        "overlay": str(movie), "overlay_stem": stem, "overlay_id": ov, "overlay_key": overlay_key(scene, []), "scene": scene, "sound": str(wav), "sound_id": sound_id,
         "title_ids": {},
         "captions": [{"id": c["id"], "start": round(c["startTime"], 2), "end": round(c["endTime"], 2),
                       "heard": c["text"], "fr": c["text"], "en": ""} for c in caps],

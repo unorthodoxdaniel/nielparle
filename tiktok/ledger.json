@@ -409,6 +409,48 @@
       "posted": "2026-12-09",
       "day": 112,
       "folder": "jour-112/2-une-bonne-action-vous-apporte-un-avantag"
+    },
+    {
+      "prompt": "Un ami vient avec son chien sans vous prévenir, parce qu’il sait que vous l’aimez bien. Devrait-il quand même vous demander avant de l’amener ?",
+      "source": "IMG_3087.mov",
+      "posted": "2026-12-10",
+      "day": 113,
+      "folder": "jour-113/1-un-ami-vient-avec-son-chien-sans-vous-pr"
+    },
+    {
+      "prompt": "Un ami raconte une histoire dont vous êtes le personnage principal sans vous nommer. Cela suffit-il à respecter votre vie privée ?",
+      "source": "IMG_3089.mov",
+      "posted": "2026-12-10",
+      "day": 113,
+      "folder": "jour-113/2-un-ami-raconte-une-histoire-dont-vous-et"
+    },
+    {
+      "prompt": "Quelqu'un vous confie un secret qui concerne aussi un autre ami. À qui devez-vous votre loyauté ?",
+      "source": "IMG_3090.mov",
+      "posted": "2026-12-10",
+      "day": 114,
+      "folder": "jour-114/1-quelqu-un-vous-confie-un-secret-qui-conc"
+    },
+    {
+      "prompt": "Vos proches voudraient connaître la raison d'une décision qui les affecte. Peut-on leur demander de l'accepter sans tout leur expliquer ?",
+      "source": "IMG_3092.mov",
+      "posted": "2026-12-10",
+      "day": 114,
+      "folder": "jour-114/2-vos-proches-voudraient-connaitre-la-rais"
+    },
+    {
+      "prompt": "Après une séparation, vous supprimez vos photos de couple, mais votre ex les laisse en ligne. Qui devrait décider de ce qui reste visible d’une histoire que vous avez vécue à deux ?",
+      "source": "IMG_3093.mov",
+      "posted": "2026-12-10",
+      "day": 115,
+      "folder": "jour-115/1-apres-une-separation-vous-supprimez-vos"
+    },
+    {
+      "prompt": "Vous découvrez qu'un proche tient un journal où vous apparaissez souvent. Avez-vous envie de savoir ce qu'il écrit ?",
+      "source": "IMG_3095.mov",
+      "posted": "2026-12-10",
+      "day": 116,
+      "folder": "jour-116/1-vous-decouvrez-qu-un-proche-tient-un-jou"
     }
   ],
   "skipped": [
@@ -433,5 +475,5 @@
       "prompt": "Une personne connue demande qu'on sépare son travail de sa vie privée, après avoir longtemps mélangé les deux. Peut-elle changer les règles ?"
     }
   ],
-  "last_day": 112
+  "last_day": 116
 }

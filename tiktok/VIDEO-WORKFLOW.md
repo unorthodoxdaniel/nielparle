@@ -86,7 +86,11 @@ Claude confirms the Jour number with you first (see above).
 4. Check the project in Edits, export or post from there, then `npm run tiktok -- posted <folder>`.
 
 Edits can only open files in `~/Movies`, so clips are hard-linked into `~/Movies/nielparle` (no
-extra disk space). The look (fonts, sizes, positions) is `LOOK` in [`edits.py`](edits.py).
+extra disk space). Edits keeps a 1080p playback proxy of everything it imports in
+`~/Movies/Edits/Libraries/…/Media/Proxies` (about 1 GB per overlay, ~400 MB per clip), and keeps it
+even after the file is gone. So `english` and `renumber` only redraw an overlay when its scene,
+pictures or `overlay.py` changed (`overlay_key` in `edit.json`), and deleting a project after posting
+frees its proxies. The look (fonts, sizes, positions) is `LOOK` in [`edits.py`](edits.py).
 
 **Safe zone.** TikTok, Reels and Shorts cover the top of the frame (tabs, Reels title), a column on
 the right (like, comment, share) and the bottom (username, caption, music). Every title, caption and
