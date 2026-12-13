@@ -358,7 +358,11 @@ class Scene:
         """Reel position in items (k = item k centred). Each tick slides the next prompt in."""
         ticks = self.ticks + [self.reveal]
         if t < ticks[0]:
-            return 0.0, 0.0
+            # before the app's spin starts (the first fraction of a second of the clip), the reel is
+            # already whirring at its opening speed: frame 0 is mid-spin, a blur, never a readable
+            # prompt he could seem to be answering
+            speed = 1 / max(ticks[1] - ticks[0], 1 / FPS)
+            return (t - ticks[0]) * speed - 1, speed
         k = max(i for i, x in enumerate(ticks) if x <= t)
         if k >= 70:  # the reveal: lands with a little overshoot
             return 69 + ease_out_back((t - self.reveal) / 0.32, 1.4), 0.0
@@ -406,7 +410,7 @@ class Scene:
                 layer = Image.new("RGBA", card.size, (0, 0, 0, 0))
                 base = int(math.floor(pos))
                 for k in range(base - 1, base + 3):
-                    if not 0 <= k < len(self.reel):
+                    if k >= len(self.reel):
                         continue
                     off = (k - pos) * self.pitch
                     alpha = max(0.0, 1 - abs(off) / self.pitch * 1.1)
@@ -414,7 +418,7 @@ class Scene:
                         alpha *= 1 - ease_out_cubic((t - self.reveal) / 0.3)
                     if alpha <= 0.01:
                         continue
-                    block = self.big if k == 70 else self.reel_block(self.reel[k])
+                    block = self.big if k == 70 else self.reel_block(self.reel[k % 70])  # k < 0: the pre-spin
                     pop = 1.0
                     if k == 70 and t >= self.reveal:  # a small pop on the chime
                         x = (t - self.reveal) / 0.4
