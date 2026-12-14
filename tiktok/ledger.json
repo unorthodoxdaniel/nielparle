@@ -451,6 +451,20 @@
       "posted": "2026-12-10",
       "day": 116,
       "folder": "jour-116/1-vous-decouvrez-qu-un-proche-tient-un-jou"
+    },
+    {
+      "prompt": "Votre partenaire vous donne le code de son téléphone sans que vous le demandiez. Devez-vous lui donner le vôtre ?",
+      "source": "IMG_3096.mov",
+      "posted": "2026-12-10",
+      "day": 116,
+      "folder": "jour-116/2-votre-partenaire-vous-donne-le-code-de-s"
+    },
+    {
+      "prompt": "Une inconnue vous photographie dans la rue pour un projet artistique. Le fait d'être dans un lieu public vaut-il accord pour être photographié ?",
+      "source": "IMG_3094.mov",
+      "posted": "2026-12-10",
+      "day": 117,
+      "folder": "jour-117/1-une-inconnue-vous-photographie-dans-la-r"
     }
   ],
   "skipped": [
@@ -475,5 +489,5 @@
       "prompt": "Une personne connue demande qu'on sépare son travail de sa vie privée, après avoir longtemps mélangé les deux. Peut-elle changer les règles ?"
     }
   ],
-  "last_day": 116
+  "last_day": 117
 }
