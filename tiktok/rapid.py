@@ -9,14 +9,16 @@ this finds when each one appeared (the beeps, on Parlons' 10.04 s grid) and buil
     countdown, the video opens on a question
   - one transparent layer (like overlay.py's): the heading "Questions rapides" at the top, a slow
     marquee under it ("Jour N de publications…"), the question in the roulette's Mac-style window
-    in the lower third with its English under it, and a 10 s ring left of his face with "3/7" under
+    in the lower third with its English under it (no card since his pick, RAPID["card"]), and a 10 s ring left of his face with "3/7" under
     it, turning red with the red edge flush in the last seconds
   - zooms: a punch on each new question, framings alternating between questions
-  - no captions yet (he's still deciding how they'd work)
+  - his answers as subtitles under the question (plan.json "answer"), word by word as he says
+    them, their English once he's said them; a long answer rolls on in two-line segments
 
 A question he stopped the recording in (its 10 s not up when the clip ends) is left out: it came up
 again in a later session.
 
+    npm run tiktok -- rapid-listen IMG_3125     transcribe the answers (then write them in plan.json)
     npm run tiktok -- rapid IMG_3125 --day 118 [--number 1]
 """
 import json
@@ -46,8 +48,8 @@ RAPID = {
     "q_en_colour": (178, 178, 186),   # the question's English once answers show: background
     "q_en_colour_bare": (226, 226, 232),
     "bare_scrim": (0.50, 0.90, 0.55), # no card: a soft dark fade behind the lower third (from, to, darkest)
-    "ans_size": 46, "ans_en_size": 34, "rule_gap": 22, "rule_w": 220,
-    "card": True,                     # False: no window, the text straight on the video
+    "ans_size": 46, "ans_lines": 2, "ans_en_size": 34, "rule_gap": 22, "rule_w": 220,
+    "card": False,                    # his pick (2026-12-15): no window, the text on the video over a soft fade
     "window_title": "questions rapides · 10 secondes",
     "ring_r": 86, "ring_w": 14,
     "panic": 3.0, "shake": 2.0,
@@ -193,54 +195,75 @@ class RapidScene:
             x += step
 
     def _answer(self, ans, shadow):
-        """His answer: the French (one line, two at most) revealed word by word as he says it, its
-        English under it. Words: [{"w", "s", "e"}] in video seconds."""
+        """His answer as segments shown one after another (a long answer rolls on, a short one is a
+        single segment). Each: its French (up to two lines) revealed word by word as he says it, its
+        English under it once he's said it. plan.json "answer" is one {"fr", "en", "words"} or a list
+        of them; words: [{"s", "e"}] in video seconds, one per French word (else spread evenly)."""
         if not ans:
             return None
+        segs = [self._segment(x, shadow) for x in (ans if isinstance(ans, list) else [ans])]
+        return {"segs": segs, "h": max(x["h"] for x in segs)}
+
+    def _segment(self, ans, shadow):
         R, L = self.R, self.L
         fnt = font(L["small_font"], R["ans_size"])
         lines = wrap(ans["fr"], fnt, R["wrap"])
+        if len(lines) > R["ans_lines"]:
+            raise SystemExit(f"Answer segment too long for {R['ans_lines']} lines, split it in plan.json: {ans['fr']}")
         full = text_block("\n".join(lines), L["small_font"], R["ans_size"], L["white"], shadow=shadow)
         en = text_block("\n".join(wrap(ans["en"], font(L["small_font"], R["ans_en_size"]), R["wrap"])),
                         L["small_font"], R["ans_en_size"], L["yellow"], shadow=shadow)
-        # where each word ends on its line (px from the block's left edge), for the reveal mask
         asc, desc = fnt.getmetrics()
         line_h = (asc + desc) * 1.12
         tw = max(ov.line_width(l, fnt) for l in lines)
-        stops = []
+        stops = []  # where each word ends on its line (px from the block's left edge): the reveal mask
         for li, l in enumerate(lines):
             x0 = full[2] + (tw - ov.line_width(l, fnt)) / 2
             ws = l.split()
             for wi in range(len(ws)):
                 stops.append((li, x0 + ov.line_width(" ".join(ws[:wi + 1]), fnt) + 4))
         times = [w["s"] for w in ans["words"]]
-        if len(times) != len(stops):  # spread over his speaking time
+        if len(times) != len(stops):
             a, b = ans["words"][0]["s"], ans["words"][-1]["e"]
             times = [a + (b - a) * i / max(1, len(stops)) for i in range(len(stops))]
         return {"fr": full, "en": en, "stops": stops, "times": times, "line_h": line_h, "lines": len(lines),
                 "h": full[1] + 8 + en[1]}
 
     def draw_answer(self, layer, a, cx, top, t, alpha):
-        if not a or t < a["times"][0] - 0.05:
+        if not a:
             return
-        img, th, pad = a["fr"]
-        n = sum(1 for x in a["times"] if x <= t + 0.05)
+        segs = a["segs"]
+        live = [i for i, g in enumerate(segs) if g["times"][0] - 0.05 <= t]
+        if not live:
+            return
+        j = live[-1]
+        g = segs[j]
+        # a new segment takes over from the last one with a quick fade
+        fade = ease_out_cubic((t - g["times"][0] + 0.05) / 0.18) if j > 0 else 1.0
+        if j > 0 and fade < 1:
+            self._draw_segment(layer, segs[j - 1], cx, top, t, alpha * (1 - fade), all_words=True)
+        self._draw_segment(layer, g, cx, top, t, alpha * fade)
+
+    def _draw_segment(self, layer, g, cx, top, t, alpha, all_words=False):
+        if alpha <= 0.01:
+            return
+        img, th, pad = g["fr"]
+        n = len(g["times"]) if all_words else sum(1 for x in g["times"] if x <= t + 0.05)
         mask = Image.new("L", img.size, 0)
         d = ImageDraw.Draw(mask)
         done = {}
-        for (li, x), _ in zip(a["stops"][:n], range(n)):
+        for li, x in g["stops"][:n]:
             done[li] = x
         for li, x in done.items():
-            y0 = pad + li * a["line_h"] - pad * 0.6
-            y1 = pad + (li + 1) * a["line_h"] + (pad if li == a["lines"] - 1 else 0)
+            y0 = pad + li * g["line_h"] - pad * 0.6
+            y1 = pad + (li + 1) * g["line_h"] + (pad if li == g["lines"] - 1 else 0)
             d.rectangle((0, y0, x, y1), fill=255)
         shown = img.copy()
         shown.putalpha(ImageChops.multiply(img.getchannel("A"), mask))
         place(layer, (shown, th, pad), cx, top + th / 2, alpha=alpha)
-        last = a["times"][-1]
-        ea = ease_out_cubic((t - last - 0.15) / 0.35) * alpha  # once he's said it
+        ea = (1.0 if all_words else ease_out_cubic((t - g["times"][-1] - 0.15) / 0.35)) * alpha  # once he's said it
         if ea > 0.01:
-            place(layer, a["en"], cx, top + th + 8 + a["en"][1] / 2, alpha=ea)
+            place(layer, g["en"], cx, top + th + 8 + g["en"][1] / 2, alpha=ea)
 
     def bare_scrim(self):
         if getattr(self, "_bare", None) is None:
@@ -442,7 +465,9 @@ def build(clip_name, day, number=1):
     linked = edits.blur_top(src)
     print("    drawing the layer …")
     scene = RapidScene(questions, day, length, face)
-    stem = f"jour-{day}-{number}-questions-rapides"
+    # a new name each build: Edits keys its proxies by file, and would play an old layer's proxy
+    import time
+    stem = f"jour-{day}-{number}-questions-rapides-{int(time.time()) % 100000}"
     movie = render(scene, edits.MOVIES / "overlays" / f"{stem}.mov")
 
     e = Edits()
@@ -487,6 +512,48 @@ def write_caption(folder, edit):
     text = (f"{line} Questions rapides : {len(edit['questions'])} questions, 10 secondes chacune.\n\n"
             f"Questions rapides pour pratiquer mon français\n\n{' '.join(tags)}\n")
     (folder / "caption.txt").write_text(text)
+
+
+def listen(clip_name):
+    """Transcribe each answer on its own (the question as Whisper's context: the clock ticks throw a
+    whole-clip pass), with word timings in video seconds, into rapid fire/.work/<clip>-answers.json,
+    and print it. Claude then writes each question's "answer" in plan.json: his words as he said them
+    (only mishearings fixed), split into segments of up to two lines for a long answer, with English."""
+    import subprocess
+    from faster_whisper import WhisperModel
+    src = RF / f"{clip_name}.mov"
+    start, end, qs = timeline(src, plan_for(clip_name))
+    model = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8")
+    out = []
+    for i, q in enumerate(qs):
+        a = start + q["start"] + 0.15
+        b = start + (qs[i + 1]["start"] if i + 1 < len(qs) else end - start)
+        wav = RF / ".work" / "answer.wav"
+        wav.parent.mkdir(exist_ok=True)
+        subprocess.run([str(t.FFMPEG), "-v", "error", "-y", "-ss", str(a), "-to", str(b), "-i", str(src),
+                        "-ac", "1", "-ar", "16000", "-af", "highpass=f=120,lowpass=f=4000", str(wav)], check=True)
+        segs, _ = model.transcribe(str(wav), language="fr", word_timestamps=True, vad_filter=False,
+                                   initial_prompt=q["fr"], condition_on_previous_text=False)
+        words = []
+        for sg in segs:
+            for w in sg.words:
+                txt = w.word.strip()
+                if not txt:
+                    continue
+                if words and txt[0] in "'’-":  # "c" + "'est": one word
+                    words[-1]["w"] += txt
+                    words[-1]["e"] = round(a - start + w.end, 2)
+                    continue
+                words.append({"w": txt, "s": round(a - start + w.start, 2), "e": round(a - start + w.end, 2),
+                              "p": round(w.probability, 2)})
+        out.append({"q": q["fr"], "start": q["start"], "words": words})
+        print(f"{i + 1}. {q['fr']}\n   " + " ".join(f"{w['w']}@{w['s']}" for w in words))
+    wav.unlink(missing_ok=True)
+    (RF / ".work" / f"{clip_name}-answers.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
+
+
+def cmd_listen(args):
+    listen(Path(args[0]).stem)
 
 
 def cmd_rapid(args):
