@@ -490,6 +490,43 @@ def link(clip: Path) -> Path:
     return linked
 
 
+# The top of the room (boxes on the wardrobe) is blurred, fading out above his head (his ask,
+# 2026-12-15): fully blurred down to `full` of the frame height, back to sharp at `end`.
+BLUR_TOP = {"full": 0.15, "end": 0.27, "sigma": 30, "bitrate": "22M"}
+
+
+def blur_top(clip: Path) -> Path:
+    """A copy of the clip with the top of the frame blurred (BLUR_TOP), in ~/Movies/nielparle/blurred
+    (Edits can only read ~/Movies). Made once per clip; delete it after posting to free the space."""
+    out = MOVIES / "blurred" / (clip.stem + ".mov")
+    if out.exists():
+        return out
+    out.parent.mkdir(parents=True, exist_ok=True)
+    B = BLUR_TOP
+    mask = t.WORK / f"blurmask-{B['full']}-{B['end']}.png"
+    if not mask.exists():
+        from PIL import Image
+        w, h = 540, 960
+        rows = int(h * B["end"])
+        im = Image.new("L", (w, rows))
+        for y in range(rows):
+            f = y / h
+            x = 1.0 if f <= B["full"] else max(0.0, (B["end"] - f) / (B["end"] - B["full"]))
+            im.paste(int(255 * x * x * (3 - 2 * x)), (0, y, w, y + 1))
+        im.save(mask)
+    tmp = out.with_suffix(".part.mov")
+    graph = (f"[0:v]split[a][b];[b]crop=iw:trunc(ih*{B['end']}/2)*2:0:0,gblur=sigma={B['sigma']},format=yuva420p[bl];"
+             f"[1:v]format=gray[m0];[m0][bl]scale2ref[m][bl2];[bl2][m]alphamerge[top];"
+             f"[a][top]overlay=0:0:format=auto,scale=in_range=pc:out_range=tv,format=nv12[v]")
+    t.subprocess.run([str(t.FFMPEG), "-loglevel", "error", "-y", "-i", str(clip), "-loop", "1", "-i", str(mask),
+                      "-filter_complex", graph, "-map", "[v]", "-map", "0:a?", "-shortest",
+                      "-c:v", "hevc_videotoolbox", "-b:v", B["bitrate"], "-tag:v", "hvc1",
+                      "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv",
+                      "-c:a", "copy", "-movflags", "+faststart", str(tmp)], check=True)
+    tmp.rename(out)
+    return out
+
+
 def caption_rows_no_laptop(e, captions, cap_top):
     """French captions pinned by their top edge just under his beard (long lines wrap downwards,
     away from his face). Same handling of captions Edits dropped as caption_positions."""
@@ -569,7 +606,7 @@ def build_no_laptop(e, take, day, number):
     roulette and countdown come from overlay.py as one transparent video, and the captions go under
     his face."""
     clip = t.UNUSED / take["clip"]
-    linked = link(clip)
+    linked = blur_top(clip) if LOOK.get("blur_top", True) else link(clip)
     prompt = take["prompt"]
     folder = t.READY / f"jour-{day}" / f"{number}-{t.slug(prompt)}"
     folder.mkdir(parents=True, exist_ok=True)

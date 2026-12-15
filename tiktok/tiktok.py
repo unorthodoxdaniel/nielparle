@@ -668,6 +668,11 @@ def cmd_edits(args):
     run_edits(args)
 
 
+def cmd_rapid(args):
+    from rapid import cmd_rapid as run
+    run(args)
+
+
 def cmd_english(args):
     from edits import cmd_english as run_english
     run_english(args)
@@ -683,7 +688,7 @@ def cmd_caption(args):
     run_caption(args)
 
 
-COMMANDS = {"day": cmd_day, "renumber": cmd_renumber, "edits": cmd_edits, "english": cmd_english, "caption": cmd_caption, "scan": cmd_scan, "seed": cmd_seed, "backlog": cmd_backlog, "next": cmd_next, "review": cmd_review,
+COMMANDS = {"day": cmd_day, "rapid": cmd_rapid, "renumber": cmd_renumber, "edits": cmd_edits, "english": cmd_english, "caption": cmd_caption, "scan": cmd_scan, "seed": cmd_seed, "backlog": cmd_backlog, "next": cmd_next, "review": cmd_review,
             "render": cmd_render, "posted": cmd_posted, "skip": cmd_skip,
             "archive": cmd_archive}
 

@@ -234,3 +234,26 @@ npm run tiktok:setup
 Needs macOS (Apple text recognition, `swiftc`). Whisper's `large-v3-turbo` model (~1.6 GB)
 downloads on first use. The parlons prompt bank is read with its public key from `~/parlons/.env`,
 or from `PARLONS_SUPABASE_URL` / `PARLONS_SUPABASE_KEY`; it's only used to spell a prompt exactly.
+
+### Rapid fire: "Questions rapides" (from Jour 118)
+
+A series inside the series: from Jour 118 a Jour's N°1 is a Parlons *Questions rapides* session (10 s
+per question) and N°2 a normal take, filmed in the same beanie. He doesn't read the questions out;
+he screenshots Parlons' session history (questions, end time, speaking time), and the clips and
+screenshots go in `video-content/rapid fire/` (not `unused footage/`, so `scan` leaves them alone).
+`rapid fire/plan.json` lists each clip's questions in order with the English (from the screenshots,
+matched by time). A clip with no clock ticks was recorded with Parlons' sound off: don't use it.
+
+`npm run tiktok -- rapid IMG_3125 --day 118 [--number 1]` ([`rapid.py`](rapid.py)) finds each
+question's start from Parlons' 740 Hz question beep (filling the ones his voice covers on the
+10.04 s grid, checked against the plan's count), starts the video on the first question (no
+countdown), leaves out a last question he stopped the recording in, and builds the Edits project:
+the heading "Questions rapides / pour pratiquer mon français", a marquee "Jour N de publications…"
+under it, the question and its English in the roulette's window card in the lower third, a 10 s
+ring left of his face with "3/7" under it (red flush and shake in the last 3 s), and a zoom punch on
+each new question. No captions yet.
+
+**Top blur (all videos, from Jour 118).** `edits.blur_top` makes a copy of each clip in
+`~/Movies/nielparle/blurred/` with the top of the room (the boxes on the wardrobe) blurred, fading
+back to sharp above his head (`BLUR_TOP`), and that copy is what goes into Edits. About 2.5 min and
+~220 MB a clip; delete it after posting.
