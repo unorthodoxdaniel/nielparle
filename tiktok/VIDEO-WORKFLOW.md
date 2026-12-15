@@ -249,9 +249,19 @@ question's start from Parlons' 740 Hz question beep (filling the ones his voice 
 10.04 s grid, checked against the plan's count), starts the video on the first question (no
 countdown), leaves out a last question he stopped the recording in, and builds the Edits project:
 the heading "Questions rapides / pour pratiquer mon français", a marquee "Jour N de publications…"
-under it, the question and its English in the roulette's window card in the lower third, a 10 s
-ring left of his face with "3/7" under it (red flush and shake in the last 3 s), and a zoom punch on
-each new question. No captions yet.
+under it, the question and its English in the lower third straight on the video over a soft dark
+fade (his pick over the roulette's window card, which `RAPID["card"]` brings back), a 10 s ring
+left of his face with "3/7" under it (red flush and shake in the last 3 s), and a zoom punch on
+each new question.
+
+**His answers as subtitles.** First `npm run tiktok -- rapid-listen IMG_3125`: it transcribes each
+answer on its own, with the question as context (the clock ticks throw a whole-clip pass), and prints
+the words with their times. Then write each question's `"answer"` in `plan.json`:
+`{"fr", "en", "words": [{"s", "e"}, …]}` (one timing per French word, video seconds; else the
+words are spread evenly). French as he said it, only mishearings fixed (game and film names are
+often misheard: "GTA" came out as "J'ai tué"); leave out the question read aloud. A long answer is
+a list of such segments, up to two lines each: they roll on one after another. Each shows under a
+thin rule below the question, word by word as he says it, its English once he's said it.
 
 **Top blur (all videos, from Jour 118).** `edits.blur_top` makes a copy of each clip in
 `~/Movies/nielparle/blurred/` with the top of the room (the boxes on the wardrobe) blurred, fading
