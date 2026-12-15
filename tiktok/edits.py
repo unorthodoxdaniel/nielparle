@@ -236,6 +236,9 @@ def apply_zoom(e, edit):
     left, top, right, bottom = edit["face"]
     fx, fy = (left + right) / 2, top + (bottom - top) * 0.45
     keys = zoom_plan(edit["scene"], edit.get("zoom_captions") or [], edit.get("zooms", []))
+    # Edits refuses a keyframe past the clip's last frame; rounding can put the last one 1 ms out
+    last = round(edit["source_end"] - edit["source_start"] - 0.02, 3)
+    keys = [(min(k[0], last),) + tuple(k[1:]) for k in keys]
     frames = [{"time": k[0], "scale": k[1], "x": round(fx - (fx - 0.5) * k[1], 4),
                "y": round(fy - (fy - 0.5) * k[1], 4)} for k in keys]
     e.call("setTransformKeyframes", id=vid, keyframes=json.dumps(frames))
