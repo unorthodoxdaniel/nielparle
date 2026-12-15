@@ -53,6 +53,9 @@ RAPID = {
     "window_title": "questions rapides · 10 secondes",
     "ring_r": 86, "ring_w": 14,
     "panic": 3.0, "shake": 2.0,
+    # the red edges in the last seconds: strong enough to read on the bright wall and the desk, not
+    # only where the dark fades are (overlay.py's 0.30 vanished there), and a thicker border
+    "flush": 0.85, "flush_from": 0.42,
     "count_size": 36,
 }
 
@@ -173,6 +176,9 @@ class RapidScene:
         R, L = self.R, self.L
         f = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         f.alpha_composite(self.scrim)
+        if not self.card_on:
+            f.alpha_composite(self.bare_scrim())
+        self.draw_flush(f, t)
         settle = 1 + 0.06 * (1 - ease_out_cubic(t / 0.6))
         place(f, self.heading, self.cx, R["heading"][2] * H, scale=settle)
         place(f, self.sub, self.cx, R["heading_sub"][2] * H, scale=settle)
@@ -248,7 +254,7 @@ class RapidScene:
         if alpha <= 0.01:
             return
         img, th, pad = g["fr"]
-        n = len(g["times"]) if all_words else sum(1 for x in g["times"] if x <= t + 0.05)
+        n = len(g["times"]) if all_words else sum(1 for x in g["times"] if x <= t + 0.03)
         mask = Image.new("L", img.size, 0)
         d = ImageDraw.Draw(mask)
         done = {}
@@ -284,7 +290,6 @@ class RapidScene:
             layer = Image.new("RGBA", card.size, (0, 0, 0, 0))
             cx, cy = card.width / 2, self.body_cy
         else:
-            f.alpha_composite(self.bare_scrim())
             layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
             cx, cy = self.cx, self.card_y
         for i in (k - 1, k):
@@ -320,6 +325,19 @@ class RapidScene:
             pop = 1 + 0.025 * math.sin(math.pi * since / 0.35)
         place(f, (card, 0, 0), self.cx, self.card_y, scale=pop * settle)
 
+    def draw_flush(self, f, t):
+        """The red edges in a question's last seconds, under the text and the ring: a pulse each
+        second that never quite fades out between beats."""
+        R = self.R
+        q = self.qs[self.current(t)]
+        left = max(0.0, q["start"] + STEP - t)
+        if left > R["panic"] or t >= q["end"] + 0.05:
+            return
+        since = 1 - (left % 1) if left % 1 else 0.0
+        strength = R["flush"] * (0.6 + 0.4 * (1 - left / R["panic"])) * (0.35 + 0.65 * math.exp(-since * 3.2))
+        if strength > 0.01:
+            f.alpha_composite(red_edges(self.L["red"], strength))
+
     def draw_ring(self, f, t):
         R, L = self.R, self.L
         k = self.current(t)
@@ -343,10 +361,6 @@ class RapidScene:
             amp = 3 + 4 * (1 - left / R["shake"])
             cx += amp * math.sin(t * 61)
             cy += amp * 0.6 * math.sin(t * 47 + 1)
-        if left <= R["panic"] and t < q["end"] + 0.05:
-            strength = L["vignette"] * (0.6 + 0.4 * (1 - left / R["panic"])) * math.exp(-since * 3.2)
-            if strength > 0.01:
-                f.alpha_composite(ov.vignette(L["red"], strength))
         S = 2
         size = int((r + w + 40) * 2 * S)
         ring = Image.new("RGBA", (size, size), (0, 0, 0, 0))
@@ -387,13 +401,32 @@ class RapidScene:
         return L["red"]
 
 
+_EDGES = {}
+
+
+def red_edges(colour, strength):
+    """A red border all round the frame (rounded-square falloff from flush_from to the edge)."""
+    if "mask" not in _EDGES:
+        small = Image.new("L", (W // 8, H // 8))
+        px, k0 = small.load(), RAPID["flush_from"]
+        for y in range(small.height):
+            for x in range(small.width):
+                dx, dy = abs(x / small.width - 0.5) * 2, abs(y / small.height - 0.5) * 2
+                e = (dx ** 4 + dy ** 4) ** 0.25
+                px[x, y] = int(255 * min(1.0, max(0.0, (e - k0) / (1 - k0))) ** 1.5)
+        _EDGES["mask"] = small.resize((W, H), Image.BILINEAR)
+    img = Image.new("RGBA", (W, H), colour + (0,))
+    img.putalpha(_EDGES["mask"].point(lambda v: int(v * min(1.0, strength))))
+    return img
+
+
 def render(scene: RapidScene, out: Path):
     import subprocess
     out.parent.mkdir(parents=True, exist_ok=True)
     n = int(math.ceil(scene.length * FPS))
     proc = subprocess.Popen([str(t.FFMPEG), "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba",
                              "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "hevc_videotoolbox",
-                             "-alpha_quality", "0.85", "-b:v", "8M", "-g", str(FPS), "-tag:v", "hvc1", "-pix_fmt", "bgra",
+                             "-alpha_quality", "1", "-b:v", "24M", "-g", str(FPS), "-tag:v", "hvc1", "-pix_fmt", "bgra",
                              "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
                              str(out)], stdin=subprocess.PIPE)
     for i in range(n):
@@ -412,6 +445,86 @@ def plan_for(clip_name):
     return plan[clip_name]
 
 
+def voiced(clip: Path, start: float):
+    """When he's speaking, as [(from, to)] in video seconds: the voice band's level, with a 150 ms
+    median so the app's 28 ms clock ticks don't count, above the room's floor; runs of 0.25 s+."""
+    raw = __import__("subprocess").run(
+        [str(t.FFMPEG), "-v", "error", "-ss", str(start), "-i", str(clip), "-ac", "1", "-ar", "16000",
+         "-af", "highpass=f=100,lowpass=f=1000", "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, np.float32)
+    env = np.sqrt((x[:len(x) // 160 * 160].reshape(-1, 160) ** 2).mean(1))  # 10 ms frames
+    win = np.lib.stride_tricks.sliding_window_view(np.pad(env, 7, mode="edge"), 15)
+    db = 20 * np.log10(np.median(win, axis=1) + 1e-6)
+    on = db > np.percentile(db, 15) + 12
+    runs, k = [], 0
+    while k < len(on):
+        if on[k]:
+            j = k
+            while j < len(on) and on[j]:
+                j += 1
+            if j - k >= 25:
+                runs.append((k / 100, j / 100))
+            k = j
+        else:
+            k += 1
+    return runs
+
+
+def snap_words(words, runs):
+    """Whisper starts words early, in the silence before them (worst on a word it's unsure of): a
+    word that starts outside his voice moves to where his voice next starts (within 1.6 s)."""
+    out, last = [], -1.0
+    for w in words:
+        s0 = w["s"]
+        if not any(a - 0.05 <= s0 <= b for a, b in runs):
+            nxt = [a for a, b in runs if s0 < a <= s0 + 1.6]
+            if nxt:
+                s0 = nxt[0]
+        s0 = max(s0, last + 0.08)
+        out.append(dict(w, s=round(s0, 2), e=round(max(w["e"], s0 + 0.1), 2)))
+        last = s0
+    return out
+
+
+def fit_words(words, fr, runs):
+    """A timing for each word of the French as written. Whisper's own when it heard as many words;
+    else, when its words are kept ("w"), each written word takes the time of Whisper's word at the
+    same place in the sentence ("Je ne" lines up with "J'en"); else they're spread over the time he's
+    actually speaking between the first word and the last."""
+    written = fr.split()
+    n = len(written)
+    if len(words) == n:
+        return words
+    if all("w" in w for w in words):
+        heard = " ".join(w["w"] for w in words)
+        starts, pos = [], 0
+        for w in words:
+            starts.append(pos / max(1, len(heard)))
+            pos += len(w["w"]) + 1
+        out, pos, last = [], 0, -1.0
+        line = " ".join(written)
+        for word in written:
+            rel = pos / max(1, len(line))
+            k = max(i for i, x in enumerate(starts) if x <= rel + 0.03)
+            s0 = max(words[k]["s"], last + 0.08)
+            out.append({"s": round(s0, 2), "e": round(s0 + 0.2, 2)})
+            last, pos = s0, pos + len(word) + 1
+        return out
+    a, b = words[0]["s"], words[-1]["e"]
+    spans = [(max(a, x), min(b, y)) for x, y in runs if y > a and x < b] or [(a, b)]
+    total = sum(y - x for x, y in spans)
+    out = []
+    for i in range(n):
+        target, acc, s0 = total * i / n, 0.0, a
+        for x, y in spans:
+            if acc + (y - x) >= target:
+                s0 = x + target - acc
+                break
+            acc += y - x
+        out.append({"s": round(s0, 2), "e": round(s0 + 0.2, 2)})
+    return out
+
+
 def timeline(clip: Path, qs):
     """Video timeline: start just before the first beep; questions in video seconds; the last one
     dropped if the clip stops before its 10 s are up."""
@@ -423,11 +536,18 @@ def timeline(clip: Path, qs):
         end = times[-1] - 0.08          # before the dropped question's beep
     else:
         end = min(dur, times[-1] + STEP + 0.8)
+    runs = voiced(clip, start)
+    def snapped(ans):
+        if not ans:
+            return ans
+        segs = ans if isinstance(ans, list) else [ans]
+        segs = [dict(g, words=fit_words(snap_words(g["words"], runs), g["fr"], runs)) for g in segs]
+        return segs if isinstance(ans, list) else segs[0]
     out = []
     for i, (q, s) in enumerate(keep):
         e_ = keep[i + 1][1] if i + 1 < len(keep) else s + STEP
         out.append({"fr": q["fr"], "en": q["en"], "start": round(s - start, 3), "end": round(e_ - start, 3),
-                    "answer": q.get("answer")})
+                    "answer": snapped(q.get("answer"))})
     return start, end, out
 
 

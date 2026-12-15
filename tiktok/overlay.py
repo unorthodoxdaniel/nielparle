@@ -663,7 +663,7 @@ def render(scene: Scene, out: Path, ffmpeg: Path, until=None):
     n = int(math.ceil((until or scene.length) * FPS))
     proc = subprocess.Popen([str(ffmpeg), "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba",
                              "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "hevc_videotoolbox",
-                             "-alpha_quality", "0.85", "-b:v", "8M", "-g", str(FPS), "-tag:v", "hvc1", "-pix_fmt", "bgra",
+                             "-alpha_quality", "1", "-b:v", "20M", "-g", str(FPS), "-tag:v", "hvc1", "-pix_fmt", "bgra",
                              "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
                              str(out)], stdin=subprocess.PIPE)
     last_key, last_bytes = None, None

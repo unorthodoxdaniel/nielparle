@@ -262,6 +262,9 @@ words are spread evenly). French as he said it, only mishearings fixed (game and
 often misheard: "GTA" came out as "J'ai tué"); leave out the question read aloud. A long answer is
 a list of such segments, up to two lines each: they roll on one after another. Each shows under a
 thin rule below the question, word by word as he says it, its English once he's said it.
+Keep Whisper's own words in each timing (`"w"`): the build lines the written words up with them
+("Je ne" with "J'en"), and moves any word Whisper started in silence onto where his voice actually
+starts (it measures his voice with the clock ticks filtered out).
 
 **Top blur (all videos, from Jour 118).** `edits.blur_top` makes a copy of each clip in
 `~/Movies/nielparle/blurred/` with the top of the room (the boxes on the wardrobe) blurred, fading
