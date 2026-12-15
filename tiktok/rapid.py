@@ -41,8 +41,13 @@ RAPID = {
                 "Day {day} of posting till I speak French fluently   ·   ", 32, 0.243),
     "marquee_speed": 70,          # px per second, right to left
     "marquee_band": 0.30,         # darkness of the band behind it
-    "q_size": 60, "q_min": 40, "q_lines": 3, "wrap": 860,
-    "en_size": 40, "en_lines": 2,
+    "q_size": 52, "q_min": 40, "q_lines": 3, "wrap": 860,
+    "en_size": 36, "en_lines": 2,
+    "q_en_colour": (178, 178, 186),   # the question's English once answers show: background
+    "q_en_colour_bare": (226, 226, 232),
+    "bare_scrim": (0.50, 0.90, 0.55), # no card: a soft dark fade behind the lower third (from, to, darkest)
+    "ans_size": 46, "ans_en_size": 34, "rule_gap": 22, "rule_w": 220,
+    "card": True,                     # False: no window, the text straight on the video
     "window_title": "questions rapides · 10 secondes",
     "ring_r": 86, "ring_w": 14,
     "panic": 3.0, "shake": 2.0,
@@ -114,16 +119,24 @@ class RapidScene:
         self.sub = text_block(R["heading_sub"][0], L["title_font"], R["heading_sub"][1], L["white"])
         txt, size, _ = R["marquee"]
         self.marquee = text_block(txt.format(day=day), L["small_font"], size, (235, 235, 235), shadow=False)
-        # every question set once: French in the window's type, English under it
+        # every question set once: French in the window's type, its English under it (soft grey once
+        # answers show, so his answer reads as the live line), then his answer and its English
+        self.card_on = R["card"]
         size = min(ov.fit_size(ov.french_spacing(q["fr"]), L["title_font"], R["q_size"], R["wrap"], R["q_lines"], R["q_min"])
                    for q in questions)
-        self.blocks = []
+        sh = not self.card_on  # no card: the text needs its shadow on the video
+        qen_col = (R["q_en_colour"] if self.card_on else R["q_en_colour_bare"]) \
+            if any(q.get("answer") for q in questions) else L["yellow"]
+        self.blocks, self.answers = [], []
         for q in questions:
             fr = "\n".join(wrap(ov.french_spacing(q["fr"]), font(L["title_font"], size), R["wrap"]))
             en = "\n".join(wrap(q["en"], font(L["small_font"], R["en_size"]), R["wrap"]))
-            self.blocks.append((text_block(fr, L["title_font"], size, L["white"], shadow=False),
-                                text_block(en, L["small_font"], R["en_size"], L["yellow"], shadow=False)))
-        self.body_h = max(f[1] + 22 + e[1] for f, e in self.blocks)
+            self.blocks.append((text_block(fr, L["title_font"], size, L["white"], shadow=sh),
+                                text_block(en, L["small_font"], R["en_size"], qen_col, shadow=sh)))
+            self.answers.append(self._answer(q.get("answer"), sh))
+        ans_h = max([0] + [a["h"] for a in self.answers if a])
+        self.ans_h = ans_h + (R["rule_gap"] * 2 if ans_h else 0)
+        self.body_h = max(f[1] + 22 + e[1] for f, e in self.blocks) + self.ans_h
         self.window, self.body_mask, self.body_cy = self._window()
         self.scrim = ov.Scene._scrim(self)
         # the card sits under his chin, in the lower third (as the roulette's does)
@@ -179,14 +192,81 @@ class RapidScene:
             f.alpha_composite(img, (int(x), int(y - img.height / 2)))
             x += step
 
+    def _answer(self, ans, shadow):
+        """His answer: the French (one line, two at most) revealed word by word as he says it, its
+        English under it. Words: [{"w", "s", "e"}] in video seconds."""
+        if not ans:
+            return None
+        R, L = self.R, self.L
+        fnt = font(L["small_font"], R["ans_size"])
+        lines = wrap(ans["fr"], fnt, R["wrap"])
+        full = text_block("\n".join(lines), L["small_font"], R["ans_size"], L["white"], shadow=shadow)
+        en = text_block("\n".join(wrap(ans["en"], font(L["small_font"], R["ans_en_size"]), R["wrap"])),
+                        L["small_font"], R["ans_en_size"], L["yellow"], shadow=shadow)
+        # where each word ends on its line (px from the block's left edge), for the reveal mask
+        asc, desc = fnt.getmetrics()
+        line_h = (asc + desc) * 1.12
+        tw = max(ov.line_width(l, fnt) for l in lines)
+        stops = []
+        for li, l in enumerate(lines):
+            x0 = full[2] + (tw - ov.line_width(l, fnt)) / 2
+            ws = l.split()
+            for wi in range(len(ws)):
+                stops.append((li, x0 + ov.line_width(" ".join(ws[:wi + 1]), fnt) + 4))
+        times = [w["s"] for w in ans["words"]]
+        if len(times) != len(stops):  # spread over his speaking time
+            a, b = ans["words"][0]["s"], ans["words"][-1]["e"]
+            times = [a + (b - a) * i / max(1, len(stops)) for i in range(len(stops))]
+        return {"fr": full, "en": en, "stops": stops, "times": times, "line_h": line_h, "lines": len(lines),
+                "h": full[1] + 8 + en[1]}
+
+    def draw_answer(self, layer, a, cx, top, t, alpha):
+        if not a or t < a["times"][0] - 0.05:
+            return
+        img, th, pad = a["fr"]
+        n = sum(1 for x in a["times"] if x <= t + 0.05)
+        mask = Image.new("L", img.size, 0)
+        d = ImageDraw.Draw(mask)
+        done = {}
+        for (li, x), _ in zip(a["stops"][:n], range(n)):
+            done[li] = x
+        for li, x in done.items():
+            y0 = pad + li * a["line_h"] - pad * 0.6
+            y1 = pad + (li + 1) * a["line_h"] + (pad if li == a["lines"] - 1 else 0)
+            d.rectangle((0, y0, x, y1), fill=255)
+        shown = img.copy()
+        shown.putalpha(ImageChops.multiply(img.getchannel("A"), mask))
+        place(layer, (shown, th, pad), cx, top + th / 2, alpha=alpha)
+        last = a["times"][-1]
+        ea = ease_out_cubic((t - last - 0.15) / 0.35) * alpha  # once he's said it
+        if ea > 0.01:
+            place(layer, a["en"], cx, top + th + 8 + a["en"][1] / 2, alpha=ea)
+
+    def bare_scrim(self):
+        if getattr(self, "_bare", None) is None:
+            a, b, dark = self.R["bare_scrim"]
+            col = Image.new("L", (1, H), 0)
+            for y in range(int(a * H), int(b * H)):
+                x = (y / H - a) / (b - a)
+                col.putpixel((0, y), int(255 * dark * math.sin(math.pi * x) ** 1.2))
+            self._bare = Image.new("RGBA", (W, H), (0, 0, 0, 255))
+            self._bare.putalpha(col.resize((W, H)))
+        return self._bare
+
     def draw_card(self, f, t, settle):
-        card = self.window.copy()
+        R = self.R
         k = self.current(t)
-        layer = Image.new("RGBA", card.size, (0, 0, 0, 0))
+        if self.card_on:
+            card = self.window.copy()
+            layer = Image.new("RGBA", card.size, (0, 0, 0, 0))
+            cx, cy = card.width / 2, self.body_cy
+        else:
+            f.alpha_composite(self.bare_scrim())
+            layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            cx, cy = self.cx, self.card_y
         for i in (k - 1, k):
             if i < 0:
                 continue
-            q = self.qs[i]
             since = t - self.qs[k]["start"]
             if i == k:  # the new question slides up into place with a small overshoot, once the old one is gone
                 x = ease_out_back((since - 0.12) / 0.34, 1.3) if k > 0 else 1.0
@@ -197,10 +277,18 @@ class RapidScene:
             if alpha <= 0.01:
                 continue
             fr, en = self.blocks[i]
-            total = fr[1] + 22 + en[1]
-            top = self.body_cy - total / 2 + off
-            place(layer, fr, card.width / 2, top + fr[1] / 2, alpha=alpha)
-            place(layer, en, card.width / 2, top + fr[1] + 22 + en[1] / 2, alpha=alpha)
+            total = fr[1] + 22 + en[1] + self.ans_h
+            top = cy - total / 2 + off
+            place(layer, fr, cx, top + fr[1] / 2, alpha=alpha)
+            place(layer, en, cx, top + fr[1] + 22 + en[1] / 2, alpha=alpha)
+            if self.ans_h and self.answers[i]:
+                ry = top + fr[1] + 22 + en[1] + R["rule_gap"]
+                rule = Image.new("RGBA", (R["rule_w"], 2), (255, 255, 255, 60 if self.card_on else 110))
+                place(layer, (rule, 0, 0), cx, ry, alpha=alpha)
+                self.draw_answer(layer, self.answers[i], cx, ry + R["rule_gap"] * 0.7, t, alpha)
+        if not self.card_on:
+            f.alpha_composite(layer)
+            return
         layer.putalpha(ImageChops.multiply(layer.getchannel("A"), self.body_mask))
         card.alpha_composite(layer)
         pop = 1.0
@@ -315,7 +403,8 @@ def timeline(clip: Path, qs):
     out = []
     for i, (q, s) in enumerate(keep):
         e_ = keep[i + 1][1] if i + 1 < len(keep) else s + STEP
-        out.append({"fr": q["fr"], "en": q["en"], "start": round(s - start, 3), "end": round(e_ - start, 3)})
+        out.append({"fr": q["fr"], "en": q["en"], "start": round(s - start, 3), "end": round(e_ - start, 3),
+                    "answer": q.get("answer")})
     return start, end, out
 
 
