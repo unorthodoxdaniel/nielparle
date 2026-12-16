@@ -606,6 +606,11 @@ def build_no_laptop(e, take, day, number):
     roulette and countdown come from overlay.py as one transparent video, and the captions go under
     his face."""
     clip = t.UNUSED / take["clip"]
+    # a shorter roulette: the video starts this many seconds before the landing (the app's spin is
+    # 4.7 s; the reel is already whirring on frame 0, in step with the app's clicks)
+    lead = LOOK.get("roulette_lead")
+    if lead:
+        take = dict(take, start=round(max(take["start"], take["landed"] - lead), 2))
     linked = blur_top(clip) if LOOK.get("blur_top", True) else link(clip)
     prompt = take["prompt"]
     folder = t.READY / f"jour-{day}" / f"{number}-{t.slug(prompt)}"

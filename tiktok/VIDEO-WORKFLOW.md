@@ -270,3 +270,13 @@ starts (it measures his voice with the clock ticks filtered out).
 `~/Movies/nielparle/blurred/` with the top of the room (the boxes on the wardrobe) blurred, fading
 back to sharp above his head (`BLUR_TOP`), and that copy is what goes into Edits. About 2.5 min and
 ~220 MB a clip; delete it after posting.
+
+### Short roulette tests (from Jour 119)
+
+- Rapid fire opens on a spin: `RAPID["spin"]` (2.2 s) of the app's own countdown is kept, and a
+  reel of other questions clicks past, slowing, landing on question 1 on its beep (ring pops in then).
+  `0` starts on the first beep as before.
+- A normal video can start closer to the landing: `edits.LOOK["roulette_lead"] = 2.5` (seconds before
+  the landing; the default `None` keeps the full 5 s). Jour 119 N°2 was built that way; its
+  edit.json records `"roulette_lead"`.
+

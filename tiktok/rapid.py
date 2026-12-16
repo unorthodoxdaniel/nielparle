@@ -53,6 +53,9 @@ RAPID = {
     "window_title": "questions rapides · 10 secondes",
     "ring_r": 86, "ring_w": 14,
     "panic": 3.0, "shake": 2.0,
+    # the opening spin: the video starts this long before the first question, over the app's own
+    # countdown ticks; a reel of questions slows down and lands on question 1 at its beep (0: none)
+    "spin": 2.2, "reel_step": 70,
     # the red edges in the last seconds: strong enough to read on the bright wall and the desk, not
     # only where the dark fades are (overlay.py's 0.30 vanished there), and a thicker border
     "flush": 0.85, "flush_from": 0.42,
@@ -139,6 +142,17 @@ class RapidScene:
             self.blocks.append((text_block(fr, L["title_font"], size, L["white"], shadow=sh),
                                 text_block(en, L["small_font"], R["en_size"], qen_col, shadow=sh)))
             self.answers.append(self._answer(q.get("answer"), sh))
+        # the opening reel: other questions of the series, then question 1
+        self.reel = []
+        if questions[0]["start"] > 0.8:
+            import random
+            pool = [q["fr"] for qs_ in json.loads((RF / "plan.json").read_text()).values() if isinstance(qs_, list) for q in qs_
+                    if q["fr"] != questions[0]["fr"]]
+            random.Random(day).shuffle(pool)
+            for txt in pool[:14]:
+                fr = "\n".join(wrap(ov.french_spacing(txt), font(L["title_font"], size), R["wrap"]))
+                self.reel.append(text_block(fr, L["title_font"], size, L["white"], shadow=sh))
+            self.reel.append(self.blocks[0][0])
         ans_h = max([0] + [a["h"] for a in self.answers if a])
         self.ans_h = ans_h + (R["rule_gap"] * 2 if ans_h else 0)
         self.body_h = max(f[1] + 22 + e[1] for f, e in self.blocks) + self.ans_h
@@ -184,7 +198,8 @@ class RapidScene:
         place(f, self.sub, self.cx, R["heading_sub"][2] * H, scale=settle)
         self.draw_marquee(f, t)
         self.draw_card(f, t, settle)
-        self.draw_ring(f, t)
+        if not (self.reel and t < self.qs[0]["start"]):
+            self.draw_ring(f, t)
         return f
 
     def draw_marquee(self, f, t):
@@ -271,6 +286,29 @@ class RapidScene:
         if ea > 0.01:
             place(layer, g["en"], cx, top + th + 8 + g["en"][1] / 2, alpha=ea)
 
+    def reel_y(self):
+        fr, en = self.blocks[0]
+        return -(fr[1] + 22 + en[1] + self.ans_h) / 2 + fr[1] / 2
+
+    def draw_reel(self, layer, cx, cy, t):
+        """Questions roll up through the question's place, fast then slowing, and land on question 1
+        at its beep (the countdown ticks under it)."""
+        n = len(self.reel) - 1
+        # n clicks, each a little longer than the last (like the app's roulette), the last on the beep
+        d0 = 0.05
+        b = 2 * (self.qs[0]["start"] - n * d0) / (n * (n - 1))
+        times = [0.0]
+        for i in range(n):
+            times.append(times[-1] + d0 + b * i)
+        k = max(i for i, x in enumerate(times) if x <= t)
+        frac = ease_out_cubic(min(1.0, (t - times[k]) / 0.07))
+        y0 = cy + self.reel_y()
+        step = self.R["reel_step"]
+        # the item leaving goes up and out, the new one rises into place
+        if k > 0 and frac < 1:
+            place(layer, self.reel[k - 1], cx, y0 - frac * step, alpha=(1 - frac) * 0.8)
+        place(layer, self.reel[k], cx, y0 + (1 - frac) * step, alpha=frac if k > 0 else 1.0)
+
     def bare_scrim(self):
         if getattr(self, "_bare", None) is None:
             a, b, dark = self.R["bare_scrim"]
@@ -292,8 +330,10 @@ class RapidScene:
         else:
             layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
             cx, cy = self.cx, self.card_y
+        if self.reel and t < self.qs[0]["start"]:
+            self.draw_reel(layer, cx, cy, t)
         for i in (k - 1, k):
-            if i < 0:
+            if i < 0 or (self.reel and t < self.qs[0]["start"]):
                 continue
             since = t - self.qs[k]["start"]
             if i == k:  # the new question slides up into place with a small overshoot, once the old one is gone
@@ -307,8 +347,12 @@ class RapidScene:
             fr, en = self.blocks[i]
             total = fr[1] + 22 + en[1] + self.ans_h
             top = cy - total / 2 + off
-            place(layer, fr, cx, top + fr[1] / 2, alpha=alpha)
-            place(layer, en, cx, top + fr[1] + 22 + en[1] / 2, alpha=alpha)
+            pop, en_a = 1.0, alpha
+            if i == 0 and self.reel and since < 0.4:  # landed: a small pop, its English fades in
+                pop = 1 + 0.07 * math.sin(math.pi * min(1.0, since / 0.4))
+                en_a = alpha * min(1.0, since / 0.25)
+            place(layer, fr, cx, top + fr[1] / 2, alpha=alpha, scale=pop)
+            place(layer, en, cx, top + fr[1] + 22 + en[1] / 2, alpha=en_a)
             if self.ans_h and self.answers[i]:
                 ry = top + fr[1] + 22 + en[1] + R["rule_gap"]
                 rule = Image.new("RGBA", (R["rule_w"], 2), (255, 255, 255, 60 if self.card_on else 110))
@@ -355,7 +399,7 @@ class RapidScene:
         since = 1 - (left % 1) if left % 1 else 0.0
         if 0 < left <= R["panic"]:
             scale *= 1 + 0.07 * math.exp(-since * 7)
-        if k > 0 and t - t0 < 0.4:  # a pop as the next question comes in
+        if (k > 0 or self.reel) and t - t0 < 0.4:  # a pop as the next question comes in
             scale *= 1 + 0.08 * math.sin(math.pi * (t - t0) / 0.4)
         if 0 < left <= R["shake"]:
             amp = 3 + 4 * (1 - left / R["shake"])
@@ -529,7 +573,7 @@ def timeline(clip: Path, qs):
     """Video timeline: start just before the first beep; questions in video seconds; the last one
     dropped if the clip stops before its 10 s are up."""
     times, dur = question_times(clip, len(qs))
-    start = max(0.0, times[0] - 0.12)
+    start = max(0.0, times[0] - max(0.12, RAPID["spin"]))
     keep = list(zip(qs, times))
     if times[-1] + STEP > dur - 0.3 and len(keep) > 1:
         keep = keep[:-1]
@@ -561,6 +605,10 @@ def zoom_keys(qs, length):
             keys.append((round(s, 3), keys[-1][1], "easeOutCubic"))
             keys.append((round(s + 0.18, 3), round(lvl + 0.06, 4), "easeInOutSine"))
             keys.append((round(s + 0.6, 3), lvl, "linear"))
+        elif s > 1.0:  # after the spin: a slow push, then a punch as it lands
+            keys.append((round(s - 0.02, 3), 1.05, "linear"))
+            keys.append((round(s + 0.18, 3), 1.12, "easeOutCubic"))
+            keys.append((round(s + 0.6, 3), lvl, "easeInOutSine"))
         elif keys[-1][0] < s + 0.6:
             keys.append((round(max(0.8, s + 0.6), 3), lvl, "linear"))
         keys.append((round(max(keys[-1][0] + 0.2, e_ - 0.05), 3), round(lvl + 0.03, 4), "linear"))
