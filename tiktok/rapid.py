@@ -519,6 +519,8 @@ def build(clip_name, day, number=1):
     e.call("setCaptionStyle", style=edits.LOOK["caption_style"])
     caps = edits.caption_rows_no_laptop(e, caps, scene.caption_top)
     ov_id = e.call("addOverlay", path=str(movie), startSeconds=0, x=0.5, y=0.5, scale=1)["id"]
+    # under the captions: its dark fade behind the question would dim them otherwise
+    e.call("moveToLayer", id=ov_id, toLayer=1)
     left, top, right, bottom = face
     fx, fy = (left + right) / 2, top + (bottom - top) * 0.45
     keys = zoom_keys(questions, length)
