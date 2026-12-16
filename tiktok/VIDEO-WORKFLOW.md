@@ -254,27 +254,19 @@ fade (his pick over the roulette's window card, which `RAPID["card"]` brings bac
 left of his face with "3/7" under it (red flush and shake in the last 3 s), and a zoom punch on
 each new question.
 
-**His answers as subtitles.** First `npm run tiktok -- rapid-listen IMG_3125`: it transcribes each
-answer on its own, with the question as context (the clock ticks throw a whole-clip pass), and prints
-the words with their times. Then write each question's `"answer"` in `plan.json`:
-`{"fr", "en", "words": [{"s", "e"}, …]}` (one timing per French word, video seconds; else the
-words are spread evenly). French as he said it, only mishearings fixed (game and film names are
-often misheard: "GTA" came out as "J'ai tué"); leave out the question read aloud. A long answer is
-a list of such segments, up to two lines each: they roll on one after another. Each shows under a
-thin rule below the question, word by word as he says it, its English once he's said it.
-Keep Whisper's own words in each timing (`"w"`): the build lines the written words up with them
-("Je ne" with "J'en"), and moves any word Whisper started in silence onto where his voice actually
-starts (it measures his voice with the clock ticks filtered out).
-
-**Top blur (all videos, from Jour 118).** `edits.blur_top` makes a copy of each clip in
-`~/Movies/nielparle/blurred/` with the top of the room (the boxes on the wardrobe) blurred, fading
-back to sharp above his head (`BLUR_TOP`), and that copy is what goes into Edits. About 2.5 min and
-~220 MB a clip; delete it after posting.
+**His answers: the normal series' captions.** The build runs Edits' French auto-captions and sets
+them under the question block. As for a normal video: check each line in `edit.json` (fix only
+mishearings, and lines where he reads a question aloud to the question's wording), write the
+English, then `npm run tiktok -- english <folder>`. (The custom word-by-word subtitles from Jour 118
+are gone: they missed things he said.)
 
 ### Short roulette tests (from Jour 119)
 
-- Rapid fire opens on a spin: `RAPID["spin"]` (2.2 s) of the app's own countdown is kept, and a
-  reel of other questions clicks past, slowing, landing on question 1 on its beep (ring pops in then).
+- Rapid fire opens on a spin: the video starts `RAPID["spin"]` (2.2 s) before question 1; a reel of
+  other questions clicks past on the app's own last roulette clicks and lands on question 1 on its
+  beep (ring pops in then). The clip's audio is replaced until then by `tiktok/sounds/roulette-landing.wav`
+  (the app's last clicks and landing chime, from a normal take), so it sounds like the normal series.
+- Heading: "Puis-je répondre en 10 secondes ?" / "Can I answer in French in 10 seconds?".
   `0` starts on the first beep as before.
 - A normal video can start closer to the landing: `edits.LOOK["roulette_lead"] = 2.5` (seconds before
   the landing; the default `None` keeps the full 5 s). Jour 119 N°2 was built that way; its

@@ -806,24 +806,31 @@ def cmd_english(args):
     for c in edit["captions"]:
         if c["fr"] != c["heard"]:
             e.call("editCaption", id=c["id"], text=c["fr"])
-        if edit.get("layout") == "no-laptop":  # under the French row(s)
+        if edit.get("layout") in ("no-laptop", "rapid"):  # under the French row(s)
             L = NO_LAPTOP_LOOK
             y = edit["caption_top"] + rows(c["fr"], L["caption_row_chars"]) * L["caption_row"] + L["en_gap"] + L["en_row"] / 2
         else:
             y = top - LOOK["en_above_laptop"]
-        size = NO_LAPTOP_LOOK["english_size"] if edit.get("layout") == "no-laptop" else LOOK["english_size"]
+        size = NO_LAPTOP_LOOK["english_size"] if edit.get("layout") in ("no-laptop", "rapid") else LOOK["english_size"]
         new_ids.append(styled_text(e, c["en"], c["start"], round(c["end"] - c["start"], 3),
                                    LOOK["english_font"], size,
                                    y, outline=True, colour=LOOK["english_colour"],
-                                   x=NO_LAPTOP_LOOK.get("x") if edit.get("layout") == "no-laptop" else None))
-    pics = overlay_pictures(e, folder, edit) if edit.get("layout") == "no-laptop" else place_pictures(e, folder, edit)
+                                   x=NO_LAPTOP_LOOK.get("x") if edit.get("layout") in ("no-laptop", "rapid") else None))
+    if edit.get("layout") == "rapid":
+        pics = []
+    else:
+        pics = overlay_pictures(e, folder, edit) if edit.get("layout") == "no-laptop" else place_pictures(e, folder, edit)
     if edit.get("zoom_captions") is not None:  # again, with the punches Claude added in "zooms"
         apply_zoom(e, edit)
     e.call("saveProject")
     edit.update(english_ids=new_ids, status="english")
     t.save_json(folder / "edit.json", edit)
     print(f"  {len(new_ids)} English lines and {len(pics)} pictures added to «{edit['project_name']}» in Edits.")
-    write_caption(folder, edit)
+    if edit.get("layout") == "rapid":
+        import rapid
+        rapid.write_caption(folder, edit)
+    else:
+        write_caption(folder, edit)
     print(f"  caption.txt written")
 
 
