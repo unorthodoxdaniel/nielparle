@@ -248,7 +248,7 @@ matched by time). A clip with no clock ticks was recorded with Parlons' sound of
 question's start from Parlons' 740 Hz question beep (filling the ones his voice covers on the
 10.04 s grid, checked against the plan's count), starts the video on the first question (no
 countdown), leaves out a last question he stopped the recording in, and builds the Edits project:
-the heading "Questions rapides / pour pratiquer mon français", a marquee "Jour N de publications…"
+the heading "Puis-je répondre en 10 secondes ? / Can I answer in French in 10 seconds?", a marquee "Jour N de publications…"
 under it, the question and its English in the lower third straight on the video over a soft dark
 fade (his pick over the roulette's window card, which `RAPID["card"]` brings back), a 10 s ring
 left of his face with "3/7" under it (red flush and shake in the last 3 s), and a zoom punch on
