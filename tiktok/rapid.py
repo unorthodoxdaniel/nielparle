@@ -49,6 +49,7 @@ RAPID = {
     "q_en_colour": (178, 178, 186),   # the question's English in the card
     "q_en_colour_bare": (226, 226, 232),
     "bare_scrim": (0.50, 0.90, 0.55), # no card: a soft dark fade behind the lower third (from, to, darkest)
+    "caption_top_max": 0.75,          # his captions start no lower than this (Jour 119's 0.746 was fine)
     "caption_gap": 0.022,             # his captions start this far under the longest question block
     "card": False,                    # his pick (2026-12-15): no window, the text on the video over a soft fade
     "window_title": "questions rapides · 10 secondes",
@@ -83,6 +84,16 @@ def beeps(clip: Path):
         if s - last > 3:
             out.append(round(float(s), 2))
         last = s if s - last > 3 else last
+    # his voice can hit 740 Hz too ("Rien" in IMG_3126 at 32.6 s): Parlons' beeps sit on the 10.04 s
+    # grid, so keep the ones that agree with the most others and drop the rest
+    def on(a, b):
+        return abs((b - a) / STEP - round((b - a) / STEP)) * STEP < 0.35
+    if out:
+        anchor = max(out, key=lambda a: sum(on(a, b) for b in out))
+        dropped = [b for b in out if not on(anchor, b)]
+        if dropped:
+            print(f"    off the beep grid, taken as his voice: {dropped}")
+        out = [b for b in out if on(anchor, b)]
     return out, len(x) / sr
 
 
@@ -135,6 +146,16 @@ class RapidScene:
         self.card_on = R["card"]
         size = min(ov.fit_size(ov.french_spacing(q["fr"]), L["title_font"], R["q_size"], R["wrap"], R["q_lines"], R["q_min"])
                    for q in questions)
+        # a long question (3 lines and its English) would push his captions down into TikTok's
+        # buttons: set the questions smaller until the captions start high enough
+        while True:
+            self._layout(questions, size, face, day)
+            if self.caption_top <= R["caption_top_max"] or size <= R["q_min"]:
+                break
+            size -= 2
+
+    def _layout(self, questions, size, face, day):
+        R, L = self.R, self.L
         sh = not self.card_on  # no card: the text needs its shadow on the video
         qen_col = R["q_en_colour"] if self.card_on else R["q_en_colour_bare"]
         self.blocks = []
