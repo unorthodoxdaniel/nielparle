@@ -262,10 +262,14 @@ are gone: they missed things he said.)
 
 ### Short roulette tests (from Jour 119)
 
-- Rapid fire opens on a spin: the video starts `RAPID["spin"]` (2.2 s) before question 1; a reel of
-  other questions clicks past on the app's own last roulette clicks and lands on question 1 on its
-  beep (ring pops in then). The clip's audio is replaced until then by `tiktok/sounds/roulette-landing.wav`
-  (the app's last clicks and landing chime, from a normal take), so it sounds like the normal series.
+- Rapid fire opens on a spin: the video starts `RAPID["spin"]` (3 s, the app's countdown) before
+  question 1. From Jour 121 the reel whirls fast (`fast_gap`) for most of it, then a brief slow-down
+  (`tail_gaps`) lands on question 1 on its beep (ring pops in then). His idea: the fast part is the
+  intriguing one. The clip's audio is replaced until then by the app's own clicks, re-laid on the
+  reel's ticks, and its landing chime (`tiktok/sounds/roulette-full.wav`, a full spin from a normal take).
+  (Jour 119–120 used 2.2 s of the app's slow last clicks, `sounds/roulette-landing.wav`.)
+- Normal videos keep the full 5 s roulette: Jour 119's 2.5 s cut dropped to ~300 views; Jour 120 with 5 s
+  was back over 1k in 2 h.
 - Heading: "Puis-je répondre en 10 secondes ?" / "Can I answer in French in 10 seconds?".
   `0` starts on the first beep as before.
 - A normal video can start closer to the landing: `edits.LOOK["roulette_lead"] = 2.5` (seconds before
