@@ -5,9 +5,9 @@ clock tick every second) and doesn't read the questions out: he screenshots the 
 instead. `video-content/rapid fire/plan.json` lists each clip's questions in order, with English;
 this finds when each one appeared (the beeps, on Parlons' 10.04 s grid) and builds an Edits project:
 
-  - the clip with the top of the room blurred (edits.blur_top), from 2.2 s before the first
-    question: over the app's countdown, a short roulette (the normal series' sound, the app's last
-    clicks and landing chime, sounds/roulette-landing.wav, in place of the clip's audio) lands on
+  - the clip with the top of the room blurred (edits.blur_top), from 3 s before the first
+    question: over the app's countdown, a fast roulette with a brief slow-down (the app's own clicks
+    and landing chime from sounds/roulette-full.wav, in place of the clip's audio) lands on
     question 1 on its beep
   - one transparent layer (like overlay.py's): the heading "Questions rapides" at the top, a slow
     marquee under it ("Jour N de publications…"), the question in the roulette's Mac-style window
@@ -55,11 +55,16 @@ RAPID = {
     "window_title": "questions rapides · 10 secondes",
     "ring_r": 86, "ring_w": 14,
     "panic": 3.0, "shake": 2.0,
-    # the opening spin: the video starts this long before the first question, over the app's own
-    # countdown ticks; a reel of questions slows down and lands on question 1 at its beep (0: none)
-    "spin": 2.2, "reel_step": 70,
-    "roulette_sound": Path(__file__).parent / "sounds" / "roulette-landing.wav",
-    "roulette_landing": 2.22,     # the landing chime, seconds into that file
+    # the opening spin: the video starts this long before the first question (the app's 3 s
+    # countdown) and a reel of questions lands on question 1 at its beep (0: none). From Jour 121 it
+    # whirls fast for most of it with only a brief slow-down (his idea: the fast part is the
+    # intriguing one; the app's own spin spends most of its 4.7 s slowing down)
+    "spin": 3.0, "reel_step": 70,
+    "fast_gap": 0.022,            # seconds between reel items while it whirls (the app's is ~0.016)
+    "tail_gaps": (0.045, 0.06, 0.08, 0.105, 0.135, 0.17),   # the brief slow-down into the landing
+    # the app's real spin, from a normal take (IMG_3136): its clicks are re-laid on the reel's ticks
+    "roulette_sound": Path(__file__).parent / "sounds" / "roulette-full.wav",
+    "roulette_spin": 0.30, "roulette_landing": 5.00,   # seconds into that file
     # the red edges in the last seconds: strong enough to read on the bright wall and the desk, not
     # only where the dark fades are (overlay.py's 0.30 vanished there), and a thicker border
     "flush": 0.85, "flush_from": 0.42,
@@ -170,9 +175,10 @@ class RapidScene:
             import random
             pool = [q["fr"] for qs_ in json.loads((RF / "plan.json").read_text()).values() if isinstance(qs_, list) for q in qs_
                     if q["fr"] != questions[0]["fr"]]
+            pool = list(dict.fromkeys(pool))  # a session restarts on the question the last one ended on
             random.Random(day).shuffle(pool)
-            n_items = sum(1 for x in ov.tick_times(4.7) if x > 4.7 - questions[0]["start"]) + 1
-            for txt in pool[:n_items]:
+            n_items = len(reel_ticks(questions[0]["start"]))
+            for txt in (pool * (n_items // max(1, len(pool)) + 1))[:n_items]:
                 fr = "\n".join(wrap(ov.french_spacing(txt), font(L["title_font"], size), R["wrap"]))
                 self.reel.append(text_block(fr, L["title_font"], size, L["white"], shadow=sh))
             self.reel.append(self.blocks[0][0])
@@ -249,12 +255,12 @@ class RapidScene:
         """Questions roll up through the question's place, fast then slowing, and land on question 1
         at its beep (the countdown ticks under it)."""
         n = len(self.reel) - 1
-        # on the app's own last clicks (the roulette sound under it), landing on the beep
+        # on reel_ticks (the roulette's clicks are laid on the same ticks), landing on the beep
         spin = self.qs[0]["start"]
-        times = [0.0] + [x - (4.7 - spin) for x in ov.tick_times(4.7) if x > 4.7 - spin] + [spin]
-        times = times[:n + 1]
+        times = (reel_ticks(spin) + [spin])[:n + 1]
         k = max(i for i, x in enumerate(times) if x <= t)
-        frac = ease_out_cubic(min(1.0, (t - times[k]) / 0.07))
+        slide = min(0.07, 0.9 * ((times[k + 1] if k + 1 < len(times) else spin + 1) - times[k]))
+        frac = ease_out_cubic(min(1.0, (t - times[k]) / slide))
         y0 = cy + self.reel_y()
         step = self.R["reel_step"]
         # the item leaving goes up and out, the new one rises into place
@@ -476,25 +482,100 @@ def zoom_keys(qs, length):
     return [(min(a, last), b, c) for a, b, c in keys if a <= last + 0.05]
 
 
-def with_roulette_sound(src: Path, landing: float) -> Path:
+def reel_ticks(spin):
+    """When each reel item comes up, from 0 (the video's first frame) to just before `spin`, the
+    landing: every RAPID["fast_gap"] s, then the brief slow-down of RAPID["tail_gaps"]."""
+    R = RAPID
+    tail = list(R["tail_gaps"])
+    if sum(tail) > 0.4 * spin:  # a short opening (an early first beep): a shorter slow-down
+        tail = [g * 0.4 * spin / sum(tail) for g in tail]
+    fast_end = spin - sum(tail)
+    ticks = [round(i * R["fast_gap"], 4) for i in range(int(fast_end / R["fast_gap"]))]
+    acc = fast_end
+    for g in tail:
+        ticks.append(round(acc, 4))
+        acc += g
+    return ticks
+
+
+def roulette_track(spin: float, out: Path) -> Path:
+    """The roulette's sound for a `spin` s reel: the app's own clicks (sounds/roulette-full.wav, its
+    fast ones for the whirl, its last ones for the slow-down) laid on reel_ticks, then its landing
+    chime at `spin`."""
+    import subprocess
+    import wave
+    R = RAPID
+    raw = subprocess.run([str(t.FFMPEG), "-v", "error", "-i", str(R["roulette_sound"]), "-ac", "2", "-ar", "48000",
+                          "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    sr = 48000
+    x = np.frombuffer(raw, np.float32).reshape(-1, 2)
+    # the clicks in the recording: onsets of the high-passed level, between the spin and the landing
+    hp = np.abs(np.diff(x.mean(1), prepend=0))
+    hop = 96
+    env = np.sqrt(np.convolve(hp ** 2, np.ones(hop) / hop, "same"))[::hop]
+    thr = np.median(env) * 4
+    onsets, last = [], -1.0
+    for i in range(1, len(env)):
+        s_ = i * hop / sr
+        if env[i] > thr >= env[i - 1] and s_ - last > 0.012 and R["roulette_spin"] <= s_ < R["roulette_landing"] - 0.1:
+            onsets.append(s_)
+            last = s_
+    gaps = np.diff(onsets)
+    fast = [o for o, g in zip(onsets, gaps) if g < 0.03] or onsets[:20]
+    ticks = reel_ticks(spin)
+    n_tail = len(R["tail_gaps"])
+    slow = onsets[-n_tail:] if n_tail else []
+    land = R["roulette_landing"] - 0.03
+    chime = x[int(land * sr):]
+    y = np.zeros((int((spin + 0.0) * sr) + len(chime), 2), np.float32)
+    def lay(src_at, dst_at, length):
+        a, n = int(src_at * sr), int(length * sr)
+        seg = x[a:a + n].copy()
+        f = min(len(seg) // 4, int(0.0015 * sr))
+        if f:
+            ramp = np.linspace(0, 1, f)[:, None]
+            seg[:f] *= ramp
+            seg[-f:] *= ramp[::-1]
+        b = int(dst_at * sr)
+        y[b:b + len(seg)] += seg[:len(y) - b]
+    nexts = ticks[1:] + [spin]
+    for j, (tk, nx) in enumerate(zip(ticks, nexts)):
+        tail_j = j - (len(ticks) - n_tail)
+        if tail_j >= 0 and slow:
+            lay(slow[tail_j] - 0.003, tk, min(nx - tk, 0.15))
+        else:
+            lay(fast[j % len(fast)] - 0.003, tk, min(nx - tk, 0.03))
+    b = int((spin - 0.03) * sr)
+    y[b:b + len(chime)] += chime[:len(y) - b]
+    with wave.open(str(out), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
+    return out
+
+
+def with_roulette_sound(src: Path, landing: float, spin: float) -> Path:
     """The clip (blurred) with its audio replaced by the roulette's until just after the first beep
     (`landing`, clip seconds): the normal series' last clicks and landing chime, then his room again.
     The video is copied, not re-encoded."""
     import subprocess
     R = RAPID
-    out = src.with_name(f"{src.stem}-roulette-{landing:.2f}.mov")
+    out = src.with_name(f"{src.stem}-fast-roulette-{landing:.2f}-{spin:.2f}.mov")
     if out.exists():
         return out
+    track = roulette_track(spin, out.with_suffix(".wav"))
     back = landing + 0.10
-    delay = max(0, int((landing - R["roulette_landing"]) * 1000))
+    delay = max(0, int((landing - spin) * 1000))
     graph = (f"[0:a]aformat=channel_layouts=stereo,volume='if(lt(t,{back:.3f}),0,min(1,(t-{back:.3f})/0.05))':eval=frame[room];"
              f"[1:a]aformat=channel_layouts=stereo,adelay={delay}|{delay}[spin];"
              f"[room][spin]amix=inputs=2:duration=first:normalize=0[a]")
     part = out.with_suffix(".part.mov")
-    subprocess.run([str(t.FFMPEG), "-v", "error", "-y", "-i", str(src), "-i", str(R["roulette_sound"]),
+    subprocess.run([str(t.FFMPEG), "-v", "error", "-y", "-i", str(src), "-i", str(track),
                     "-filter_complex", graph, "-map", "0:v", "-map", "[a]", "-c:v", "copy",
                     "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(part)], check=True)
     part.rename(out)
+    track.unlink()
     return out
 
 
@@ -514,7 +595,7 @@ def build(clip_name, day, number=1):
     print("    blurring the top of the room …")
     linked = edits.blur_top(src)
     if questions[0]["start"] > 0.8:
-        linked = with_roulette_sound(linked, start + questions[0]["start"])
+        linked = with_roulette_sound(linked, start + questions[0]["start"], questions[0]["start"])
     print("    drawing the layer …")
     scene = RapidScene(questions, day, length, face)
     # a new name each build: Edits keys its proxies by file, and would play an old layer's proxy
