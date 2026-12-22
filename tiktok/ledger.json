@@ -304,6 +304,34 @@
       "posted": "2026-11-22",
       "day": 101,
       "folder": "jour-101/1-un-lieu-peut-il-vous-decevoir-tout-en-me"
+    },
+    {
+      "prompt": "Imaginez que chacun reçoive un compliment anonyme par semaine. Comment le quotidien changerait-il ?",
+      "source": "IMG_2975.MOV",
+      "posted": "2026-11-29",
+      "day": 102,
+      "folder": "jour-102/1-imaginez-que-chacun-recoive-un-complimen"
+    },
+    {
+      "prompt": "Qu'est-ce qui rend une réunion utile ?",
+      "source": "IMG_2970.MOV",
+      "posted": "2026-11-29",
+      "day": 103,
+      "folder": "jour-103/1-qu-est-ce-qui-rend-une-reunion-utile"
+    },
+    {
+      "prompt": "Décrivez un restaurant dont le menu change selon les souvenirs de chaque client.",
+      "source": "IMG_2973.MOV",
+      "posted": "2026-11-29",
+      "day": 104,
+      "folder": "jour-104/1-decrivez-un-restaurant-dont-le-menu-chan"
+    },
+    {
+      "prompt": "Inventez un métier qui pourrait exister dans cinquante ans et décrivez sa journée la plus difficile.",
+      "source": "IMG_2976.MOV",
+      "posted": "2026-11-29",
+      "day": 105,
+      "folder": "jour-105/1-inventez-un-metier-qui-pourrait-exister"
     }
   ],
   "skipped": [
@@ -313,5 +341,5 @@
       "prompt": "Un restaurant retire votre plat préféré parce que presque personne ne le commande. Défendez son maintien ou expliquez. pourquoi vous accepteriez cette décision."
     }
   ],
-  "last_day": 101
+  "last_day": 105
 }
