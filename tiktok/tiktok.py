@@ -16,6 +16,7 @@
     npm run tiktok -- edits [N] --day D    build N takes as Edits projects, 2 a day from Jour D (Edits open)
     npm run tiktok -- english <folder>     add the English lines from edit.json to its Edits project
     npm run tiktok -- caption <folder>     (re)write caption.txt (post text) for an Edits project
+    npm run tiktok -- instagram <export>   post and story numbers from an Instagram data export → stats/
     (next: --number N starts the day's numbering at N, e.g. after posting one from the app)
 
 See tiktok/VIDEO-WORKFLOW.md for the whole workflow and tiktok/VIDEO-DESIGN.md for the design.
@@ -318,6 +319,22 @@ def find_takes(clip: Path):
     return takes
 
 
+def find_takes_by_ear(clip: Path):
+    """No laptop in shot: find the takes from Parlons' chimes, and the prompt from what he reads out
+    (see cues.py). Cached like the screen readings."""
+    import cues
+    cache = WORK / "cues" / f"{clip.name}.{clip.stat().st_size}.json"
+    if cache.exists():
+        return json.loads(cache.read_text())
+    print(f"  listening: {clip.name}")
+    takes = cues.takes_from_cues(clip.name, cues.find_cues(clip, FFMPEG))
+    for t in takes:
+        t["prompt"], t["heard"] = cues.heard_prompt(clip, t, FFMPEG, WORK, transcribe, exact_prompt)
+        t["prompt_sure"] = t["prompt"] != t["heard"]  # True when it matched a Parlons prompt
+    save_json(cache, takes)
+    return takes
+
+
 # ---------- commands ----------
 
 def cmd_scan(args):
@@ -327,12 +344,16 @@ def cmd_scan(args):
         if c.stat().st_size in posted_sizes:
             print(f"  {c.name}: same file as in reference footage (already posted), skipping")
             continue
-        result[c.name] = find_takes(c)
+        result[c.name] = find_takes(c) or find_takes_by_ear(c)
         for t in result[c.name]:
+            if t["end"] is None:
+                print(f"  {c.name} {t['start']:6.1f}s  no end chime after this spin  {t['prompt'][:60]}")
+                continue
             secs = t["end"] - t["start"]
-            print(f"  {c.name} {t['start']:6.1f}–{t['end']:6.1f}s ({secs:4.0f}s)  {t['prompt'][:70]}")
+            how = " (by ear)" if t.get("source") == "audio" else ""
+            print(f"  {c.name} {t['start']:6.1f}–{t['end']:6.1f}s ({secs:4.0f}s){how}  {t['prompt'][:70]}")
         if not result[c.name]:
-            print(f"  {c.name}: no timer found (not a roulette take?)")
+            print(f"  {c.name}: no timer found on screen or by ear (not a roulette take?)")
     save_json(WORK / "takes.json", result)
     archive_used()
 
@@ -384,7 +405,9 @@ def available_takes():
             if key in in_progress or key in skipped:
                 continue
             reason = None
-            if t["end"] - t["timer_start"] < 20:
+            if t["end"] is None:
+                reason = "no timer-end chime (stopped early or never answered)"
+            elif t["end"] - t["timer_start"] < 20:
                 reason = "timer stopped early (<20 s)"
             elif any(similar(t["prompt"], d) for d in done):
                 reason = "prompt already posted"
@@ -646,9 +669,24 @@ def cmd_edits(args):
     run_edits(args)
 
 
+def cmd_rapid(args):
+    from rapid import cmd_rapid as run
+    run(args)
+
+
 def cmd_english(args):
     from edits import cmd_english as run_english
     run_english(args)
+
+
+def cmd_renumber(args):
+    from edits import cmd_renumber as run_renumber
+    run_renumber(args)
+
+
+def cmd_instagram(args):
+    from instagram import cmd_instagram as run
+    run(args)
 
 
 def cmd_caption(args):
@@ -656,7 +694,7 @@ def cmd_caption(args):
     run_caption(args)
 
 
-COMMANDS = {"day": cmd_day, "edits": cmd_edits, "english": cmd_english, "caption": cmd_caption, "scan": cmd_scan, "seed": cmd_seed, "backlog": cmd_backlog, "next": cmd_next, "review": cmd_review,
+COMMANDS = {"day": cmd_day, "rapid": cmd_rapid, "renumber": cmd_renumber, "edits": cmd_edits, "english": cmd_english, "caption": cmd_caption, "instagram": cmd_instagram, "scan": cmd_scan, "seed": cmd_seed, "backlog": cmd_backlog, "next": cmd_next, "review": cmd_review,
             "render": cmd_render, "posted": cmd_posted, "skip": cmd_skip,
             "archive": cmd_archive}
 
