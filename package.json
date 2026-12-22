@@ -10,7 +10,9 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "videos": "node scripts/videos.mjs"
+    "videos": "node scripts/videos.mjs",
+    "tiktok": ".venv/bin/python tiktok/tiktok.py",
+    "tiktok:setup": "python3 -m venv .venv && .venv/bin/pip install faster-whisper==1.2.1 pillow==11.3.0"
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.19",
@@ -18,6 +20,10 @@
     "astro": "^7.3.3"
   },
   "allowScripts": {
-    "esbuild": true
+    "esbuild": true,
+    "ffmpeg-static": true
+  },
+  "devDependencies": {
+    "ffmpeg-static": "5.2.0"
   }
 }
