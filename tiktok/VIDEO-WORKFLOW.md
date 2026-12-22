@@ -276,3 +276,21 @@ are gone: they missed things he said.)
   the landing; the default `None` keeps the full 5 s). Jour 119 N°2 was built that way; its
   edit.json records `"roulette_lead"`.
 
+
+## How the videos perform (Instagram export)
+
+Request the data export from Instagram (HTML, any language: the parser expects the French labels it was
+written for), then:
+
+```
+npm run tiktok -- instagram ~/Downloads/instagram-nielparle-<date>-<id>
+```
+
+[`instagram.py`](instagram.py) reads only the reel and story insights, the account totals and the
+times of his own comments. Messages, searches, payment and login data are never opened, and other
+people's usernames aren't kept. It writes `video-content/stats/instagram-posts.json` (per reel: Jour,
+N°, format, topic, time posted in UTC, plays, reach, likes, comments with his own replies estimated
+apart, shares, saves), `instagram-stories.json` and `instagram-account.json`. The analysis (baselines,
+what made Jour 89 break out, the rapid-fire tests) is kept by hand in `video-content/stats/findings.md`:
+read it before suggesting a test, and add to it when a result comes in. All of it stays outside git.
+Don't upload the export or anything from it.

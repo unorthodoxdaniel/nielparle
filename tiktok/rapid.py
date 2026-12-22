@@ -44,7 +44,7 @@ RAPID = {
                 "Day {day} of posting till I speak French fluently   ·   ", 32, 0.243),
     "marquee_speed": 70,          # px per second, right to left
     "marquee_band": 0.30,         # darkness of the band behind it
-    "q_size": 52, "q_min": 40, "q_lines": 3, "wrap": 860,
+    "q_size": 52, "q_min": 38, "q_lines": 3, "wrap": 860,
     "en_size": 36, "en_lines": 2,
     "q_en_colour": (178, 178, 186),   # the question's English in the card
     "q_en_colour_bare": (226, 226, 232),

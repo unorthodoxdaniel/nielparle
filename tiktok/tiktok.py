@@ -16,6 +16,7 @@
     npm run tiktok -- edits [N] --day D    build N takes as Edits projects, 2 a day from Jour D (Edits open)
     npm run tiktok -- english <folder>     add the English lines from edit.json to its Edits project
     npm run tiktok -- caption <folder>     (re)write caption.txt (post text) for an Edits project
+    npm run tiktok -- instagram <export>   post and story numbers from an Instagram data export → stats/
     (next: --number N starts the day's numbering at N, e.g. after posting one from the app)
 
 See tiktok/VIDEO-WORKFLOW.md for the whole workflow and tiktok/VIDEO-DESIGN.md for the design.
@@ -683,12 +684,17 @@ def cmd_renumber(args):
     run_renumber(args)
 
 
+def cmd_instagram(args):
+    from instagram import cmd_instagram as run
+    run(args)
+
+
 def cmd_caption(args):
     from edits import cmd_caption as run_caption
     run_caption(args)
 
 
-COMMANDS = {"day": cmd_day, "rapid": cmd_rapid, "renumber": cmd_renumber, "edits": cmd_edits, "english": cmd_english, "caption": cmd_caption, "scan": cmd_scan, "seed": cmd_seed, "backlog": cmd_backlog, "next": cmd_next, "review": cmd_review,
+COMMANDS = {"day": cmd_day, "rapid": cmd_rapid, "renumber": cmd_renumber, "edits": cmd_edits, "english": cmd_english, "caption": cmd_caption, "instagram": cmd_instagram, "scan": cmd_scan, "seed": cmd_seed, "backlog": cmd_backlog, "next": cmd_next, "review": cmd_review,
             "render": cmd_render, "posted": cmd_posted, "skip": cmd_skip,
             "archive": cmd_archive}
 
