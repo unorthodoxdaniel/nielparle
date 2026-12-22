@@ -21,7 +21,9 @@ Edits must be open. It can only read files in ~/Movies, so clips are hard-linked
 """
 import datetime as dt
 import os
+import re
 import sys
+import time
 from pathlib import Path
 
 import tiktok as t
@@ -84,6 +86,19 @@ LOOK = {
 }
 
 
+# Takes filmed without the laptop (since Jour 108): the roulette, the prompt and the countdown are drawn
+# by overlay.py; captions sit just under his beard, found per clip from his face (face.swift).
+NO_LAPTOP_LOOK = {
+    "beard": 0.045,
+    # bigger than over the laptop, with a black outline: plain white is lost on a light shirt
+    "caption_size": 50, "caption_row": 0.032, "caption_row_chars": 35, "caption_max_chars": 32,          # below the face box's bottom edge (Vision stops at the chin)
+    "caption_min": 0.61, "caption_max": 0.68,   # top of the French row stays in this band
+    "en_gap": 0.006,         # between the French row(s) and the English line
+    "en_row": 0.022, "english_size": 13,
+    "picture_band": (0.29, 0.43), "picture_x": 0.2, "picture_width": 0.3,
+}
+
+
 def styled_text(e, text, at, dur, font, size, y, outline=False, colour="#FFFFFF"):
     el = e.call("addText", text=text, atSeconds=at, duration=dur)["id"]
     # Edits sometimes snaps a new text to the start of the one before it (seen when lines follow
@@ -98,6 +113,25 @@ def styled_text(e, text, at, dur, font, size, y, outline=False, colour="#FFFFFF"
     if outline:
         e.call("setEmphasis", id=el, style="outline", color="#000000")
     return el
+
+
+def generate_captions(e):
+    """Edits' French auto-captions. Edits now runs this as a job: wait for it (jobStatus waits up to
+    20 s itself), then read the captions."""
+    for attempt in range(4):
+        try:
+            r = e.call("generateCaptions", source="video", language="fr", curseWords=True)
+            for _ in range(60):
+                if r.get("status") in (None, "done", "finished", "completed", "succeeded") or not r.get("jobId"):
+                    break
+                r = e.call("jobStatus", id=r["jobId"])
+            return e.call("captions")["captions"]
+        except EditsError as err:
+            # a freshly linked clip sometimes isn't readable yet ("No clips had extractable audio")
+            if "audio" not in str(err).lower() or attempt == 3:
+                raise
+            print("    captions: the clip's audio wasn't ready, trying again …")
+            time.sleep(5 * (attempt + 1))
 
 
 def open_project(e, pid, name):
@@ -116,10 +150,11 @@ def laptop_top(clip: Path, timer_start: float) -> float:
     return px / 1920 if px else LOOK["laptop_top_default"]
 
 
-def rows(text):
+def rows(text, row_chars=None):
+    row_chars = row_chars or LOOK["caption_row_chars"]
     n, width = 1, 0
     for w in text.split():
-        if width and width + 1 + len(w) > LOOK["caption_row_chars"]:
+        if width and width + 1 + len(w) > row_chars:
             n, width = n + 1, len(w)
         else:
             width += (1 if width else 0) + len(w)
@@ -157,11 +192,11 @@ def caption_positions(e, captions, top):
     return kept
 
 
-def split_long(e, caps):
+def split_long(e, caps, limit=None):
     """Split captions longer than caption_max_chars in two (Edits snaps the cut to a word), until
     each fits on one row inside the safe area. Cut points are tried nearest the middle first; a
     caption Edits won't split anywhere is left as it is."""
-    limit, stuck = LOOK["caption_max_chars"], set()
+    limit, stuck = limit or LOOK["caption_max_chars"], set()
     for _ in range(200):
         long_ = next((c for c in caps if len(c["text"]) > limit and c["id"] not in stuck), None)
         if not long_:
@@ -185,7 +220,34 @@ def split_long(e, caps):
     return caps
 
 
+def face_box(clip: Path, t0: float, t1: float):
+    """His face during the answer, as [left, top, right, bottom] fractions: the median box, with the
+    bottom at its 85th percentile (he leans forward now and then)."""
+    exe = t.WORK / "bin" / "face"
+    src = Path(__file__).with_name("face.swift")
+    if not exe.exists() or exe.stat().st_mtime < src.stat().st_mtime:
+        exe.parent.mkdir(parents=True, exist_ok=True)
+        t.run(["swiftc", "-O", "-suppress-warnings", src, "-o", exe])
+    out = t.subprocess.run([str(exe), str(clip), str(t0), str(t1), "2"], capture_output=True, text=True, check=True)
+    boxes = [f["face"] for f in map(t.json.loads, out.stdout.splitlines()) if f.get("face")]
+    if not boxes:
+        return [0.3, 0.42, 0.62, 0.6]
+    col = lambda i: sorted(b[i] for b in boxes)
+    med = lambda v: v[len(v) // 2]
+    return [med(col(0)), med(col(1)), med(col(2)), col(3)[int(len(boxes) * 0.85)]]
+
+
+def reel_texts(prompt):
+    """Other prompts from the same Parlons theme, for the reel to flick through before it lands."""
+    bank = t.prompt_bank()
+    theme = next((p["theme"] for p in bank if p["text"] == prompt), None)
+    same = [p["text"] for p in bank if p.get("lang") == "fr" and p["theme"] == theme and p["text"] != prompt]
+    return same or [p["text"] for p in bank if p.get("lang") == "fr"][:80]
+
+
 def build(e, take, day, number):
+    if take.get("source") == "audio":
+        return build_no_laptop(e, take, day, number)
     clip = t.UNUSED / take["clip"]
     MOVIES.mkdir(parents=True, exist_ok=True)
     linked = MOVIES / clip.name
@@ -218,8 +280,7 @@ def build(e, take, day, number):
     e.call("trim", id=vid, side="left", deltaSeconds=round(take["start"], 3))
     length = hard_end - take["start"]
 
-    e.call("generateCaptions", source="video", language="fr", curseWords=True)
-    caps = e.call("captions")["captions"]
+    caps = generate_captions(e)
     end = speech_end(caps, take["end"] - take["start"])
     if end is not None and length - end > 0.1:
         e.call("trim", id=vid, side="right", deltaSeconds=round(length - end, 3))
@@ -266,6 +327,153 @@ def build(e, take, day, number):
     return folder
 
 
+def link(clip: Path) -> Path:
+    MOVIES.mkdir(parents=True, exist_ok=True)
+    linked = MOVIES / clip.name
+    if not linked.exists():
+        try:
+            os.link(clip, linked)
+        except OSError:  # another disk: copy instead
+            import shutil
+            shutil.copy2(clip, linked)
+    return linked
+
+
+def caption_rows_no_laptop(e, captions, cap_top):
+    """French captions pinned by their top edge just under his beard (long lines wrap downwards,
+    away from his face). Same handling of captions Edits dropped as caption_positions."""
+    L, kept = NO_LAPTOP_LOOK, []
+    for c in captions:
+        y = cap_top + rows(c["text"], L["caption_row_chars"]) * L["caption_row"] / 2
+        try:
+            e.call("setTextFont", id=c["id"], family=LOOK["caption_font"])
+        except EditsError as err:
+            if "element not found" not in str(err):
+                raise
+            print(f"    Edits dropped «{c['text']}»: left out")
+            continue
+        kept.append(c)
+        e.call("setTextStyle", id=c["id"], size=L["caption_size"], color="#FFFFFF")
+        e.call("setEmphasis", id=c["id"], style="outline", color="#000000")
+        e.call("setTextPosition", id=c["id"], x=SAFE_X, y=round(y, 4))
+    return kept
+
+
+def draw_overlay(scene: dict, pictures, movie: Path):
+    """Render overlay.py's layer for a no-laptop take, from edit.json "scene" (+ resolved pictures)."""
+    import overlay
+    overlay.fonts(t.WORK)
+    sc = overlay.Scene(scene["prompt"], scene["day"], scene["number"], reveal=scene["reveal"],
+                       timer_start=scene["timer_start"], timer_end=scene["timer_end"], length=scene["length"],
+                       face=scene["face"], reel_texts=reel_texts(scene["prompt"]), seed=scene["seed"],
+                       first_caption=scene.get("first_caption"), pictures=pictures)
+    return overlay.render(sc, movie, t.FFMPEG)
+
+
+def overlay_pictures(e, folder, edit):
+    """No-laptop takes: the pictures are drawn into the overlay (animated cards), so the overlay is
+    rendered again with them and swapped in. Entries: {"file", "at", "seconds"?, "label"?, "fit"?, "focus"?: [x, y], "zoom"?}."""
+    pics = []
+    for p in edit.get("pictures", []):
+        src = folder / "pictures" / p["file"]
+        if not src.exists():
+            sys.exit(f"Missing picture: {src}")
+        pics.append({"path": str(src), "at": p["at"], "seconds": p.get("seconds", LOOK["picture_time"]),
+                     "label": p.get("label", ""), "fit": p.get("fit"),
+                     "focus": p.get("focus"), "zoom": p.get("zoom", 1.0)})
+    # a new file each time (Edits may keep the old one cached under its name)
+    old = Path(edit["overlay"])
+    edit["overlay_version"] = edit.get("overlay_version", 1) + 1
+    movie = MOVIES / "overlays" / f"{edit['overlay_stem']}.{edit['overlay_version']}.mov"
+    print(f"    drawing the overlay again with {len(pics)} pictures …")
+    draw_overlay(edit["scene"], pics, movie)
+    got = e.call("replaceElementMedia", id=edit["overlay_id"], path=str(movie))
+    edit["overlay_id"] = got.get("id", edit["overlay_id"])
+    if old != movie and old.exists():
+        old.unlink()
+    edit["overlay"] = str(movie)
+    return pics
+
+
+def build_no_laptop(e, take, day, number):
+    """A take found by ear (no laptop in shot): the same cut and captions as build(), but the titles,
+    roulette and countdown come from overlay.py as one transparent video, and the captions go under
+    his face."""
+    clip = t.UNUSED / take["clip"]
+    linked = link(clip)
+    prompt = take["prompt"]
+    folder = t.READY / f"jour-{day}" / f"{number}-{t.slug(prompt)}"
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"Jour {day} · N°{number} · {prompt[:40]}"
+    print(f"  building {name} (no laptop) …")
+
+    if e.call("appState").get("screen") == "editor":
+        e.call("closeProject")
+    pid = e.call("newProject")["id"]
+    e.call("setTitle", name=name)
+    vid = e.call("importMedia", path=str(linked))["id"]
+    full = e.call("clips")["clips"][0]["duration"]
+    later = [x["start"] for x in t.load_json(t.WORK / "takes.json", {}).get(take["clip"], [])
+             if x["start"] > take["start"]]
+    hard_end = min([full, take["end"] + LOOK["past_timer"]] + later)
+    e.call("trim", id=vid, side="right", deltaSeconds=round(full - hard_end, 3))
+    e.call("trim", id=vid, side="left", deltaSeconds=round(take["start"], 3))
+    length = hard_end - take["start"]
+
+    caps = generate_captions(e)
+    end = speech_end(caps, take["end"] - take["start"])
+    if end is not None and length - end > 0.1:
+        e.call("trim", id=vid, side="right", deltaSeconds=round(length - end, 3))
+        length = end
+        caps = [c for c in e.call("captions")["captions"] if c["startTime"] < length]
+    caps = split_long(e, caps, NO_LAPTOP_LOOK["caption_max_chars"])
+    e.call("setCaptionStyle", style=LOOK["caption_style"])
+
+    face = face_box(clip, take["timer_start"], take["end"])
+    L = NO_LAPTOP_LOOK
+    cap_top = min(L["caption_max"], max(L["caption_min"], face[3] + L["beard"]))
+    caps = caption_rows_no_laptop(e, caps, cap_top)
+
+    # the animated layer: titles, roulette, prompt, countdown (pictures come later, with `english`)
+    s = take["start"]
+    reveal = take["landed"] - s
+    after = [c["startTime"] for c in caps if c["startTime"] >= reveal - 0.3]
+    scene = {"prompt": prompt, "day": day, "number": number, "reveal": round(reveal, 3),
+             "timer_start": round(take["timer_start"] - s, 3), "timer_end": round(take["finished"] - s, 3),
+             "length": round(length, 3), "face": [round(v, 3) for v in face],
+             "first_caption": round(after[0], 3) if after else None, "seed": int(take["landed"] * 100)}
+    stem = f"jour-{day}-{number}-{t.slug(prompt, 24)}"
+    print(f"    drawing the overlay ({length:.0f} s) …")
+    movie = draw_overlay(scene, [], MOVIES / "overlays" / f"{stem}.mov")
+    ov = e.call("addOverlay", path=str(movie), startSeconds=0, x=0.5, y=0.5, scale=1)["id"]
+    # the countdown's sound: ticks, then the heartbeat and the drone in the last 10 s
+    import sfx
+    wav = sfx.countdown_track(scene["timer_start"], scene["timer_end"], length, MOVIES / "overlays" / f"{stem}.wav")
+    alias = e.call("importToMediaBin", path=str(wav))
+    alias = alias.get("aliasId") or alias.get("id")
+    placed = e.call("addMediaPanelItemsToTimeline", aliasIds=[alias], startTime=0)
+    ids = re.findall(r"'(?:id|elementId)': '([0-9A-F-]{36})'", str(placed))
+    sound_id = ids[0] if ids else None
+    e.call("saveProject")
+
+    edit = {
+        "status": "edits", "editor": "edits", "layout": "no-laptop", "project_id": pid, "project_name": name,
+        "date": dt.date.today().isoformat(), "day": day, "of_day": number,
+        "clip": take["clip"], "source_start": s, "source_end": round(s + length, 2),
+        "prompt": prompt, "heard": take.get("heard", ""), "prompt_sure": take.get("prompt_sure", True),
+        "cues": {"reveal": take["landed"], "timer_start": take["timer_start"], "finished": take["finished"]},
+        "face": [round(v, 3) for v in face], "caption_top": round(cap_top, 4),
+        "overlay": str(movie), "overlay_stem": stem, "overlay_id": ov, "scene": scene, "sound": str(wav), "sound_id": sound_id,
+        "title_ids": {},
+        "captions": [{"id": c["id"], "start": round(c["startTime"], 2), "end": round(c["endTime"], 2),
+                      "heard": c["text"], "fr": c["text"], "en": ""} for c in caps],
+        "english_ids": [], "hashtags": [], "pictures": [], "picture_ids": [],
+    }
+    t.save_json(folder / "edit.json", edit)
+    print(f"  → {folder}  ({len(caps)} caption lines, {length:.0f} s)")
+    return folder
+
+
 def cmd_edits(args):
     """N projects from the backlog, per-day (default 2) a day starting at Jour --day D (required: the
     user confirms the number first; it follows posting, not the calendar). Each is named for its Jour."""
@@ -287,7 +495,10 @@ def cmd_edits(args):
 
 def write_caption(folder, edit):
     tags = POST["base_tags"] + [h for h in edit.get("hashtags", []) if h not in POST["base_tags"]]
-    text = (f"{POST['line'].format(day=edit['day'])} {edit['prompt']}\n\n"
+    line = POST["line"].format(day=edit["day"])
+    if edit.get("of_day", 1) > 1:  # his format for a Jour's second video
+        line = line.replace(f"Jour {edit['day']} ", f"Jour {edit['day']} · N°{edit['of_day']} · ", 1)
+    text = (f"{line} {edit['prompt']}\n\n"
             f"{POST['format']}\n\n{' '.join(tags)}\n")
     (folder / "caption.txt").write_text(text)
     return text
@@ -321,12 +532,15 @@ def place_pictures(e, folder, edit):
             linked.unlink()
         os.link(src, linked)
         slot = pic.get("slot")
-        width = LOOK["pair_width"] if slot else LOOK["picture_width"]
-        x = LOOK["pair_x"][slot == "right"] if slot else LOOK["picture_x"]
+        no_laptop = edit.get("layout") == "no-laptop"
+        width = LOOK["pair_width"] if slot else (NO_LAPTOP_LOOK["picture_width"] if no_laptop else LOOK["picture_width"])
+        x = LOOK["pair_x"][slot == "right"] if slot else (NO_LAPTOP_LOOK["picture_x"] if no_laptop else LOOK["picture_x"])
         w, h = picture_size(src)
         height = width * (h / w) * (9 / 16)  # as a share of the frame's height
-        # the free band between the top of the safe area and the captions: centred in it
-        top, bottom = SAFE["top"] + 0.02, min(edit["laptop_top"] - LOOK["picture_gap_above_captions"], SAFE["bottom"])
+        if no_laptop:  # left of his face, between the prompt title and the countdown ring
+            top, bottom = NO_LAPTOP_LOOK["picture_band"]
+        else:  # the free band between the top of the safe area and the captions: centred in it
+            top, bottom = SAFE["top"] + 0.02, min(edit["laptop_top"] - LOOK["picture_gap_above_captions"], SAFE["bottom"])
         if height > bottom - top:  # too tall for the space: shrink it to fit
             width *= (bottom - top) / height
             height = bottom - top
@@ -370,14 +584,20 @@ def cmd_english(args):
             e.call("selectById", id=old, addToSelection=False)
             e.call("delete")
     new_ids = []
-    top = edit["laptop_top"]
+    top = edit.get("laptop_top")
     for c in edit["captions"]:
         if c["fr"] != c["heard"]:
             e.call("editCaption", id=c["id"], text=c["fr"])
+        if edit.get("layout") == "no-laptop":  # under the French row(s)
+            L = NO_LAPTOP_LOOK
+            y = edit["caption_top"] + rows(c["fr"], L["caption_row_chars"]) * L["caption_row"] + L["en_gap"] + L["en_row"] / 2
+        else:
+            y = top - LOOK["en_above_laptop"]
+        size = NO_LAPTOP_LOOK["english_size"] if edit.get("layout") == "no-laptop" else LOOK["english_size"]
         new_ids.append(styled_text(e, c["en"], c["start"], round(c["end"] - c["start"], 3),
-                                   LOOK["english_font"], LOOK["english_size"],
-                                   top - LOOK["en_above_laptop"], outline=True, colour=LOOK["english_colour"]))
-    pics = place_pictures(e, folder, edit)
+                                   LOOK["english_font"], size,
+                                   y, outline=True, colour=LOOK["english_colour"]))
+    pics = overlay_pictures(e, folder, edit) if edit.get("layout") == "no-laptop" else place_pictures(e, folder, edit)
     e.call("saveProject")
     edit.update(english_ids=new_ids, status="english")
     t.save_json(folder / "edit.json", edit)
@@ -386,5 +606,43 @@ def cmd_english(args):
     print(f"  caption.txt written")
 
 
+def cmd_renumber(args):
+    """`renumber <folder> --day D --number N`: when posting slipped (he posted only one of a Jour's
+    two), move a built video to another Jour/N°: folder, edit.json, Edits project name, the Jour title
+    burned into the overlay (no-laptop takes) and caption.txt. Renumber the latest first so folders
+    don't collide."""
+    folder = Path(args[0]).resolve()
+    day = int(args[args.index("--day") + 1])
+    number = int(args[args.index("--number") + 1])
+    edit = t.load_json(folder / "edit.json", None)
+    if edit.get("status") == "posted":
+        sys.exit("Already posted: leave it as it is.")
+    dest = t.READY / f"jour-{day}" / f"{number}-{folder.name.split('-', 1)[1]}"
+    taken = [f for f in dest.parent.glob(f"{number}-*") if f != folder] if dest.parent.exists() else []
+    if taken:
+        sys.exit(f"{taken[0]} holds Jour {day} N°{number}: renumber that one first.")
+    if t.shutil.disk_usage(MOVIES).free < 300e6:
+        sys.exit("Less than 300 MB free on the disk: free some space first (the overlay is redrawn).")
+    name = f"Jour {day} · N°{number} · {edit['prompt'][:40]}"
+    e = Edits()
+    open_project(e, edit["project_id"], edit["project_name"])
+    if edit.get("layout") != "no-laptop":
+        sys.exit("Only no-laptop takes for now (the laptop layout's titles are Edits text: edit them there).")
+    edit.update(day=day, of_day=number, project_name=name)
+    edit["scene"].update(day=day, number=number)
+    edit["overlay_stem"] = re.sub(r"^jour-\d+-\d+-", f"jour-{day}-{number}-", edit["overlay_stem"])
+    overlay_pictures(e, folder, edit)
+    e.call("renameProject", id=edit["project_id"], name=name)
+    e.call("saveProject")
+    t.save_json(folder / "edit.json", edit)
+    write_caption(folder, edit)
+    if dest != folder:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        folder.rename(dest)
+        if not any(folder.parent.iterdir()):
+            folder.parent.rmdir()
+    print(f"  → {name}  ({dest.relative_to(t.READY)})")
+
+
 if __name__ == "__main__":
-    {"edits": cmd_edits, "english": cmd_english, "caption": cmd_caption}[sys.argv[1]](sys.argv[2:])
+    {"edits": cmd_edits, "english": cmd_english, "caption": cmd_caption, "renumber": cmd_renumber}[sys.argv[1]](sys.argv[2:])
