@@ -8,14 +8,24 @@ Instagram, YouTube Shorts). No editing in the app.
 
 | folder               | what's in it                                                                 |
 |----------------------|------------------------------------------------------------------------------|
-| `unused footage/`    | every clip you record, straight off the phone                                |
-| `used footage/`      | clips that are finished with (moved there automatically after posting)       |
+| `unused footage/`    | every clip you record; after `sort`, named `date · prompt` (oldest first)     |
+| `unused footage/archive/` | clips with nothing left to post: already posted, short takes, no prompt |
 | `reference footage/` | videos that went live; used to know which prompts are already done            |
 | `ready/<date>/<n>-…/`| one folder per finished video: `video.mp4`, `caption.txt`, `captions.srt`    |
 | `.work/`             | caches (screen readings, audio, fonts); safe to delete                        |
 
 What's kept in git is [`ledger.json`](ledger.json): every prompt that's been posted, so a prompt is
 never used twice. Parlons is only read from, never changed.
+
+## Sorting the footage
+
+`npm run tiktok -- sort` shows what it would do; `npm run tiktok -- sort --apply` does it. Every clip
+in `unused footage/` is renamed to when it was recorded and the prompt(s) answered in it, e.g.
+`2026-10-21 07h09 · Les appareils devraient-ils… + Expliquez une habitude….MOV`, so sorting the folder
+by name puts the oldest first. Clips with nothing left to post go to `unused footage/archive/`, tagged
+`[déjà posté]` (every prompt in it is in the ledger), `[prise courte]` (timer stopped under 20 s) or
+`[pas de prise]` (no roulette timer found). Run it again after recording or posting; it only renames
+what changed. Every rename is logged in `.work/renames.json`.
 
 ## Daily routine
 
@@ -32,7 +42,7 @@ never used twice. Parlons is only read from, never changed.
    `npm run tiktok -- review`.
 4. `npm run tiktok -- render ready/<date>/<folder>` burns everything in (about 3–4 minutes a video).
 5. Upload `video.mp4`, paste `caption.txt`. Then `npm run tiktok -- posted ready/<date>/<folder>`
-   logs the prompt and moves the clip to `used footage/` once all its takes are used.
+   logs the prompt and moves the clip to `unused footage/archive/` once all its takes are used.
 
 `npm run tiktok -- backlog` shows what's left. Don't like a take? `npm run tiktok -- skip <folder>`
 and it's never offered again. Posted the day's first video from the app? `next 1 --number 2` makes

@@ -1,5 +1,6 @@
 """TikTok prep for @nielparle: turns raw roulette takes into ready-to-post videos.
 
+    npm run tiktok -- sort [--apply]       rename clips to "date · prompt", archive the ones already posted
     npm run tiktok -- scan                 read every clip in "unused footage" (cached)
     npm run tiktok -- seed                 log the prompts already posted ("reference footage")
     npm run tiktok -- backlog              list takes that are ready to use, oldest first
@@ -40,6 +41,7 @@ def main_checkout() -> Path:
 
 CONTENT = Path(os.environ.get("VIDEO_CONTENT", main_checkout() / "video-content"))
 UNUSED = CONTENT / "unused footage"
+ARCHIVE = UNUSED / "archive"  # clips with nothing left to post
 USED = CONTENT / "used footage"
 REFERENCE = CONTENT / "reference footage"
 READY = CONTENT / "ready"
@@ -493,7 +495,7 @@ def cmd_render(args):
         sys.exit(f"No edit.json in {folder}")
     sys.path.insert(0, str(HERE))
     from render import render
-    render(edit, folder, clip=UNUSED / edit["clip"] if (UNUSED / edit["clip"]).exists() else USED / edit["clip"],
+    render(edit, folder, clip=next((d / edit["clip"] for d in (UNUSED, ARCHIVE, USED) if (d / edit["clip"]).exists()), UNUSED / edit["clip"]),
            ffmpeg=FFMPEG, colour=hlg_colour, work=WORK, clean="--clean" in args)
     edit["status"] = "rendered"
     save_json(folder / "edit.json", edit)
@@ -544,13 +546,149 @@ def cmd_posted(args):
     # move the raw clip once none of its takes are left to use
     left = [t for t in available_takes() if t["clip"] == edit["clip"] and not t["reason"]]
     if not left and (UNUSED / edit["clip"]).exists():
-        USED.mkdir(exist_ok=True)
-        shutil.move(str(UNUSED / edit["clip"]), USED / edit["clip"])
-        print(f"  moved {edit['clip']} to used footage")
+        ARCHIVE.mkdir(exist_ok=True)
+        shutil.move(str(UNUSED / edit["clip"]), ARCHIVE / edit["clip"])
+        print(f"  moved {edit['clip']} to unused footage/archive")
     print(f"  logged as posted on day {edit['day']}: {edit['prompt'][:80]}")
 
 
-COMMANDS = {"scan": cmd_scan, "seed": cmd_seed, "backlog": cmd_backlog, "next": cmd_next, "review": cmd_review,
+# ---------- sorting the footage folder ----------
+
+NAME_BYTES = 240  # macOS allows 255 bytes per file name
+
+
+def recorded_at(clip: Path) -> dt.datetime:
+    """When the phone recorded the clip, in the phone's local time (falls back to the file date)."""
+    info = subprocess.run([str(FFMPEG), "-hide_banner", "-i", str(clip)], capture_output=True, text=True).stderr
+    m = re.search(r"com\.apple\.quicktime\.creationdate\s*:\s*(\S+)", info)
+    if m:
+        return dt.datetime.fromisoformat(m.group(1)[:19])  # local wall time, offset dropped
+    m = re.search(r"creation_time\s*:\s*(\S+)", info)
+    if m:
+        return dt.datetime.fromisoformat(m.group(1).replace("Z", "+00:00")).astimezone().replace(tzinfo=None)
+    return dt.datetime.fromtimestamp(clip.stat().st_mtime)
+
+
+def loose_match(text: str):
+    """For a reading that missed a line: the bank prompt it fits inside, if only one fits well."""
+    n = norm(text)
+    fits = [b["text"] for b in prompt_bank() if lang_ok(b) and len(n) >= 0.5 * len(norm(b["text"]))
+            and overlap(n, b["text"]) >= 0.85]
+    return fits[0] if len(fits) == 1 else None
+
+
+def lang_ok(b):
+    return b.get("lang") in (None, "fr")
+
+
+def clip_name(when: dt.datetime, prompts, ext: str, note: str = "") -> str:
+    """'2026-10-21 07h05 · Prompt one + Prompt two.MOV': sorts oldest first by name."""
+    head = when.strftime("%Y-%m-%d %Hh%M") + " · " + (f"[{note}] " if note else "")
+    prompts = [re.sub(r"\s*[/:]\s*", " - ", p).strip() for p in prompts] or ["pas de prompt"]
+    room = NAME_BYTES - len((head + ext).encode()) - 3 * (len(prompts) - 1)
+    each = room // len(prompts)
+    cut = []
+    for p in prompts:
+        if len(p.encode()) > each:
+            while len((p + "…").encode()) > each:
+                p = p[:-1]
+            p = p.rstrip(" ,.;-") + "…"
+        cut.append(p)
+    return (head + " + ".join(cut)).rstrip(". ") + ext
+
+
+def cmd_sort(args):
+    """Rename every clip in "unused footage" to its recording date + the prompts answered in it,
+    and move clips with nothing left to post into "unused footage/archive". Dry run unless --apply."""
+    apply = "--apply" in args
+    takes = load_json(WORK / "takes.json", {})
+    posted_sizes = {c.stat().st_size for c in clips(REFERENCE)}
+    done = [c["prompt"] for c in ledger()["covered"]]
+    plan = []  # (clip, new path, why)
+    for c in clips(UNUSED):
+        if c.name not in takes:
+            takes[c.name] = find_takes(c)
+        when = recorded_at(c)
+        frames = None
+        fresh, covered, short = [], [], []
+        for t in takes[c.name]:
+            if "exact" not in t:  # the clean parlons spelling, worked out once and cached
+                t["exact"] = bank_match(t["prompt"], prompt_bank())
+                if not t["exact"]:
+                    frames = frames or read_screen(c)
+                    texts = [f["text"] for f in frames if t["landed"] <= f["t"] <= t["end"] and f["text"]]
+                    t["exact"] = exact_prompt(texts[::max(1, len(texts) // 12)])
+            if not any(t["exact"] == b["text"] for b in prompt_bank()):  # still a raw reading
+                t["exact"] = loose_match(t["exact"]) or loose_match(t["prompt"]) or t["exact"]
+            p = t["exact"]
+            if t["end"] - t["timer_start"] < 20:  # timer stopped early: not a full take
+                short.append(p)
+            else:
+                (covered if any(similar(p, d) for d in done) else fresh).append(p)
+        if c.stat().st_size in posted_sizes:
+            dest, why = ARCHIVE / clip_name(when, fresh + covered, c.suffix, "déjà posté"), "already posted"
+        elif fresh:
+            dest, why = UNUSED / clip_name(when, fresh, c.suffix), None
+        elif covered:
+            dest, why = ARCHIVE / clip_name(when, covered, c.suffix, "déjà posté"), "prompts already posted"
+        elif short:
+            dest, why = ARCHIVE / clip_name(when, list(dict.fromkeys(short)), c.suffix, "prise courte"), "timer stopped under 20 s"
+        else:
+            dest, why = ARCHIVE / clip_name(when, [], c.suffix, "pas de prise"), "no roulette timer found"
+        plan.append((c, dest, why))
+
+    # two clips can't share a name
+    taken = {p.name for p in clips(UNUSED) + clips(ARCHIVE)} - {c.name for c, _, _ in plan}
+    for i, (c, dest, why) in enumerate(plan):
+        n = 2
+        while dest.name in taken:
+            dest = dest.with_name(f"{dest.stem.removesuffix(f' ({n - 1})')} ({n}){dest.suffix}")
+            n += 1
+        taken.add(dest.name)
+        plan[i] = (c, dest, why)
+
+    for c, dest, why in sorted(plan, key=lambda x: (x[2] is not None, x[1].name)):
+        where = "archive/" if why else ""
+        same = " (unchanged)" if dest == c else ""
+        print(f"  {c.name}\n    → {where}{dest.name}{same}" + (f"   [{why}]" if why else ""))
+    keep = sum(1 for *_, why in plan if not why)
+    print(f"\n  {keep} to pick from, {len(plan) - keep} to archive.")
+    if not apply:
+        print("  Dry run: nothing moved. Run `npm run tiktok -- sort --apply` to do it.")
+        save_json(WORK / "takes.json", takes)
+        return
+
+    # rename, and keep the caches and in-progress videos pointing at the new names
+    log = load_json(WORK / "renames.json", [])
+    renamed = {}
+    ARCHIVE.mkdir(exist_ok=True)
+    for c, dest, why in plan:
+        if dest == c:
+            continue
+        size = c.stat().st_size
+        shutil.move(str(c), dest)
+        renamed[c.name] = dest.name
+        log.append({"from": f"unused footage/{c.name}", "to": str(dest.relative_to(CONTENT)),
+                    "at": dt.datetime.now().isoformat(timespec="seconds")})
+        cache = WORK / "screen" / f"{c.name}.{size}.jsonl"
+        if cache.exists():
+            cache.rename(WORK / "screen" / f"{dest.name}.{size}.jsonl")
+    save_json(WORK / "takes.json", {renamed.get(k, k): [{**t, "clip": renamed.get(k, k)} for t in v]
+                                    for k, v in takes.items()})
+    for edit_path in READY.glob("**/edit.json"):
+        e = json.loads(edit_path.read_text())
+        if e.get("clip") in renamed:
+            e["clip"] = renamed[e["clip"]]
+            save_json(edit_path, e)
+    led = ledger()
+    for s in led["skipped"]:
+        s["clip"] = renamed.get(s["clip"], s["clip"])
+    save_json(LEDGER, led)
+    save_json(WORK / "renames.json", log)
+    print(f"  Done: {len(renamed)} renamed. Old → new names are in .work/renames.json.")
+
+
+COMMANDS = {"sort": cmd_sort, "scan": cmd_scan, "seed": cmd_seed, "backlog": cmd_backlog, "next": cmd_next, "review": cmd_review,
             "render": cmd_render, "posted": cmd_posted, "skip": cmd_skip}
 
 if __name__ == "__main__":
